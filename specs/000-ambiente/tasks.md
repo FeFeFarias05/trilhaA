@@ -29,7 +29,7 @@
 - Testar: `src/config/env.validation.spec.ts`
 
 **Interfaces:**
-- Produz: `validateEnv(config: Record<string, unknown>): EnvVars` com `EnvVars { DATABASE_URL: string; PORT: number; GEMINI_MODE: 'mock' | 'real'; GEMINI_API_KEY?: string; JWT_SECRET: string }`.
+- Produz: `validateEnv(config: Record<string, unknown>): EnvVars` com `EnvVars { DATABASE_URL: string; PORT: number; GEMINI_MODE: 'mock' | 'real'; GEMINI_API_KEY?: string }`.
 
 - [ ] **Passo 1: Escrever os testes que falham**:
   - `aplica PORT 3001 por padrão`
@@ -37,11 +37,10 @@
   - `rejeita GEMINI_MODE inválido`
   - `rejeita GEMINI_MODE real sem GEMINI_API_KEY`
   - `rejeita DATABASE_URL ausente`
-  - `rejeita JWT_SECRET ausente`
 - [ ] **Passo 2: Rodar** `npm test -- env` e confirmar que falha.
 - [ ] **Passo 3: Implementar** `validateEnv` com `class-validator` e `class-transformer`; ligá-la ao `ConfigModule.forRoot({ validate: validateEnv, isGlobal: true })`; `main.ts` lê `PORT` pelo `ConfigService`.
 - [ ] **Passo 4: Rodar** `npm test` e confirmar que tudo passa.
-- [ ] **Passo 5: Escrever `.env.example`** com `DATABASE_URL`, `PORT=3001`, `GEMINI_MODE=mock`, `GEMINI_API_KEY=`, `JWT_SECRET=` (valores de exemplo, sem segredos reais).
+- [ ] **Passo 5: Escrever `.env.example`** com `DATABASE_URL`, `PORT=3001`, `GEMINI_MODE=mock`, `GEMINI_API_KEY=` (valores de exemplo, sem segredos reais).
 - [ ] **Passo 6: Commit** `feat: validate environment variables`
 
 ## Task 3: Docker, compose e README
@@ -56,7 +55,7 @@
 
 ## Task 4: Verificação ponta a ponta
 
-- [ ] **Passo 1:** `cp .env.example .env`, preencher `JWT_SECRET` e `DATABASE_URL` apontando para o serviço `db`; `docker compose up --build -d`.
+- [ ] **Passo 1:** `cp .env.example .env`, sem editar o `.env`; `docker compose up --build -d`.
 - [ ] **Passo 2:** `curl -i localhost:3001/health`. Esperado: `200` com `{"status":"ok"}`.
 - [ ] **Passo 3:** `docker compose stop db` e `curl -i localhost:3001/health`. Esperado: `503` sem texto de conexão no corpo; a API continua no ar.
 - [ ] **Passo 4:** `GEMINI_MODE=real` sem chave no `.env`. Esperado: a API recusa subir com mensagem clara; restaurar `mock` depois.

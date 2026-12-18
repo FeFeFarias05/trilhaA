@@ -1,6 +1,6 @@
 # 000 — Ambiente (trilhaA)
 
-Status: rascunho, aguardando aprovação da Fernanda.
+Status: aprovada pela Fernanda.
 
 ## Por quê
 
@@ -16,7 +16,7 @@ Ter um ambiente reproduzível antes de qualquer regra de negócio. A trilhaB con
 - `Dockerfile` da API (build em múltiplos estágios, usuário sem privilégio).
 - `docker-compose.yml` com `api` e `db` (PostgreSQL), com healthcheck no banco e a API esperando o banco ficar saudável.
 - Prisma com `schema.prisma`, cliente gerado e migrations executadas na subida do compose.
-- `.env.example` com `DATABASE_URL`, `PORT`, `GEMINI_MODE` (`mock` ou `real`), `GEMINI_API_KEY` e `JWT_SECRET`. `.env` real nunca é versionado.
+- `.env.example` com `DATABASE_URL`, `PORT`, `GEMINI_MODE` (`mock` ou `real`), `GEMINI_API_KEY`. `.env` real nunca é versionado.
 - Rota `GET /health` que confere a conexão com o banco.
 - Jest configurado com um teste da rota de saúde.
 - Validação global de entrada (`ValidationPipe` com whitelist).
@@ -25,6 +25,8 @@ Ter um ambiente reproduzível antes de qualquer regra de negócio. A trilhaB con
 ## Fora do escopo
 
 Tabelas, seed, regras de negócio, motor por categoria, pipeline de IA e autenticação. Isso vem nas specs 001 em diante.
+
+A variável `JWT_SECRET` (mínimo de 32 caracteres) volta na spec de autenticação.
 
 ## Escolhas propostas pela IA (a Fernanda confirma ou troca)
 
