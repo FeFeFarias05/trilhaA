@@ -15,6 +15,7 @@ Ter um ambiente reproduzível antes de qualquer regra de negócio. A trilhaB con
 - Esqueleto NestJS com TypeScript estrito.
 - `Dockerfile` da API (build em múltiplos estágios, usuário sem privilégio).
 - `docker-compose.yml` com `api` e `db` (PostgreSQL), com healthcheck no banco e a API esperando o banco ficar saudável.
+- Prisma com `schema.prisma`, cliente gerado e migrations executadas na subida do compose.
 - `.env.example` com `DATABASE_URL`, `PORT`, `GEMINI_MODE` (`mock` ou `real`), `GEMINI_API_KEY` e `JWT_SECRET`. `.env` real nunca é versionado.
 - Rota `GET /health` que confere a conexão com o banco.
 - Jest configurado com um teste da rota de saúde.
@@ -31,15 +32,14 @@ Tabelas, seed, regras de negócio, motor por categoria, pipeline de IA e autenti
 |------|----------|--------|
 | Node | 22 LTS | versão estável e suportada |
 | Gerenciador de pacotes | npm | menos ferramentas para o avaliador instalar |
-| Acesso ao banco e migrations | a decidir | ver pergunta abaixo |
+| Acesso ao banco e migrations | Prisma (decisão da Fernanda) | tipagem forte e migrations simples |
 | Porta da API | 3001 | deixa 3000 para o Next.js na trilhaB |
 
-## Decisão em aberto
+## Decisão da Fernanda
 
-Acesso ao banco e migrations. Como as tabelas de origem são somente leitura e a camada própria precisa de histórico auditável e transações com bloqueio, as opções são:
-1. **TypeORM:** integração nativa com NestJS, migrations incluídas; transações e bloqueio funcionam, mas o SQL gerado é menos transparente.
-2. **Prisma:** tipagem forte e migrations simples; bloqueio de linha e controle fino de transação exigem SQL cru.
-3. **Kysely + migrations próprias:** SQL explícito e tipado, ideal para controle de saldo e concorrência; mais código manual.
+Acesso ao banco e migrations com **Prisma**.
+
+Consequência a lembrar nas specs de saldo: bloqueio de linha (`SELECT ... FOR UPDATE`) e controle fino de transação serão feitos com `$transaction` e `$queryRaw`, pois o Prisma não expõe isso de forma nativa. As tabelas de origem somente leitura entram no schema como modelos separados, sem migrations que as alterem.
 
 ## Critérios de pronto
 
