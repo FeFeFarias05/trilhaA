@@ -1,0 +1,49 @@
+import 'reflect-metadata';
+import { plainToInstance, Type } from 'class-transformer';
+import {
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  Max,
+  Min,
+  ValidateIf,
+  validateSync,
+} from 'class-validator';
+
+export class EnvVars {
+  @IsString()
+  @IsNotEmpty()
+  DATABASE_URL!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT: number = 3001;
+
+  @IsIn(['mock', 'real'])
+  GEMINI_MODE!: 'mock' | 'real';
+
+  @ValidateIf((env: EnvVars) => env.GEMINI_MODE === 'real')
+  @IsString()
+  @IsNotEmpty()
+  GEMINI_API_KEY?: string;
+}
+
+export function validateEnv(config: Record<string, unknown>): EnvVars {
+  const env = plainToInstance(EnvVars, config, {
+    enableImplicitConversion: false,
+  });
+  const errors = validateSync(env, { skipMissingProperties: false });
+  if (errors.length > 0) {
+    const details = errors
+      .map(
+        (e) =>
+          `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`,
+      )
+      .join('; ');
+    throw new Error(`Invalid environment variables: ${details}`);
+  }
+  return env;
+}
