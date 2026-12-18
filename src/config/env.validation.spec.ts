@@ -3,7 +3,6 @@ import { validateEnv } from './env.validation';
 describe('validateEnv', () => {
   const base = {
     DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
-    JWT_SECRET: 'segredo',
   };
 
   it('aplica PORT 3001 por padrão', () => {
@@ -36,14 +35,6 @@ describe('validateEnv', () => {
   });
 
   it('rejeita DATABASE_URL ausente', () => {
-    expect(() =>
-      validateEnv({ JWT_SECRET: 'segredo', GEMINI_MODE: 'mock' }),
-    ).toThrow(/DATABASE_URL/);
-  });
-
-  it('rejeita JWT_SECRET ausente', () => {
-    expect(() =>
-      validateEnv({ DATABASE_URL: base.DATABASE_URL, GEMINI_MODE: 'mock' }),
-    ).toThrow(/JWT_SECRET/);
+    expect(() => validateEnv({ GEMINI_MODE: 'mock' })).toThrow(/DATABASE_URL/);
   });
 });

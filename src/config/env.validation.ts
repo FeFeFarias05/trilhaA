@@ -29,10 +29,6 @@ export class EnvVars {
   @IsString()
   @IsNotEmpty()
   GEMINI_API_KEY?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  JWT_SECRET!: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvVars {
