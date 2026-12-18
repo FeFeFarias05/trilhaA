@@ -8,7 +8,7 @@ API NestJS com Prisma e PostgreSQL.
 cp .env.example .env
 ```
 
-Edite o `.env` e preencha `JWT_SECRET`. Com `GEMINI_MODE=mock` não é necessária nenhuma chave (`GEMINI_API_KEY` pode ficar vazia).
+Edite o `.env` e preencha `JWT_SECRET`; a stack não sobe enquanto ele estiver vazio. Com `GEMINI_MODE=mock` não é necessária nenhuma chave (`GEMINI_API_KEY` pode ficar vazia).
 
 ## Executar com Docker
 
