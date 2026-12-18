@@ -2,7 +2,7 @@
 
 > Executar tarefa por tarefa, marcando as caixas. Plano em `plan.md`.
 
-## Tarefa 1: Esqueleto NestJS e rota de saúde
+## Task 1: Esqueleto NestJS e rota de saúde
 
 **Arquivos:**
 - Criar: projeto NestJS (`package.json`, `tsconfig.json`, `tsconfig.build.json`, `nest-cli.json`), `src/main.ts`, `src/app.module.ts`, `src/prisma/prisma.service.ts`, `src/prisma/prisma.module.ts`, `src/health/health.controller.ts`, `prisma/schema.prisma`
@@ -11,17 +11,17 @@
 **Interfaces:**
 - Produz: `PrismaService extends PrismaClient` com `isReachable(): Promise<boolean>`; `HealthController` com `GET /health`.
 
-- [ ] **Passo 1: Gerar o projeto** com `npx @nestjs/cli new` sem git, usando npm; ativar `strict: true` no `tsconfig.json`; instalar `prisma@6` (dev) e `@prisma/client@6`.
+- [ ] **Passo 1: Gerar o projeto** com `npx @nestjs/cli new` sem git, usando npm; ativar `strict: true` no `tsconfig.json`; `main.ts` com `ValidationPipe` global (`whitelist`, `forbidNonWhitelisted`); instalar `prisma@6` (dev) e `@prisma/client@6`.
 - [ ] **Passo 2: Escrever os testes que falham** em `health.controller.spec.ts`:
   - `retorna status ok quando o banco responde`: `PrismaService.isReachable` mockado para `true`; esperar `{ status: 'ok' }`.
   - `lança ServiceUnavailableException quando o banco não responde`: mock `false`; esperar `ServiceUnavailableException`.
   - `não expõe detalhes do erro do banco`: mock lançando `Error('postgres://user:senha@db')`; esperar `ServiceUnavailableException` cuja mensagem não contenha `postgres://`.
 - [ ] **Passo 3: Rodar** `npm test -- health` e confirmar que falha (classe inexistente).
-- [ ] **Passo 4: Implementar** `PrismaService.isReachable()` com `SELECT 1` capturando qualquer erro e devolvendo `false`; `HealthController.check(): Promise<{ status: 'ok' }>` lançando `ServiceUnavailableException('database unavailable')` quando `false`.
+- [ ] **Passo 4: Implementar** `PrismaService.isReachable()` com `SELECT 1` capturando qualquer erro e devolvendo `false`; `HealthController.check(): Promise<{ status: 'ok' }>` lançando `ServiceUnavailableException('database unavailable')` quando `isReachable` devolve `false` ou rejeita.
 - [ ] **Passo 5: Rodar** `npm test -- health` e confirmar que passa.
 - [ ] **Passo 6: Commit** `feat: add nestjs skeleton and health route`
 
-## Tarefa 2: Configuração validada e `.env.example`
+## Task 2: Configuração validada e `.env.example`
 
 **Arquivos:**
 - Criar: `src/config/env.validation.ts`, `.env.example`
@@ -44,7 +44,7 @@
 - [ ] **Passo 5: Escrever `.env.example`** com `DATABASE_URL`, `PORT=3001`, `GEMINI_MODE=mock`, `GEMINI_API_KEY=`, `JWT_SECRET=` (valores de exemplo, sem segredos reais).
 - [ ] **Passo 6: Commit** `feat: validate environment variables`
 
-## Tarefa 3: Docker, compose e README
+## Task 3: Docker, compose e README
 
 **Arquivos:**
 - Criar: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `README.md`
@@ -54,7 +54,7 @@
 - [ ] **Passo 3: README.md** com: copiar `.env.example` para `.env`, `docker compose up --build`, `npm test`, `git config core.hooksPath .githooks`.
 - [ ] **Passo 4: Commit** `chore: add dockerfile, compose and readme`
 
-## Tarefa 4: Verificação ponta a ponta
+## Task 4: Verificação ponta a ponta
 
 - [ ] **Passo 1:** `cp .env.example .env`, preencher `JWT_SECRET` e `DATABASE_URL` apontando para o serviço `db`; `docker compose up --build -d`.
 - [ ] **Passo 2:** `curl -i localhost:3001/health`. Esperado: `200` com `{"status":"ok"}`.
