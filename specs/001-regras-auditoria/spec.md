@@ -20,6 +20,7 @@ Entram no escopo as 6 exceções abaixo.
 | E4 | SLA_ABAIXO_META | `pct_sla_atingido` menor que a meta (padrão 98%) sem deflator aplicado na fatura |
 | E5 | FATURA_SEM_BOLETIM | `id_boletim_ref` nulo |
 | E7 | QUANTIDADE_ACIMA_DO_MEDIDO | `qtd_faturada` maior que `qtd_medida` do boletim referenciado |
+| E8 | FATURA_RESIDUAL_FORA_DO_PRAZO | contrato com encerramento antecipado e `dt_emissao_nf` posterior à data de corte somada ao prazo máximo de faturamento residual |
 | E6 | ESTORNO_INCONSISTENTE | estorno sem fatura original, ou maior que o valor faturado |
 
 ## Princípios
@@ -45,6 +46,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — A exceção E5 foi separada em duas: E5 (fatura sem boletim) e E7 (quantidade faturada acima da medida), para terem gravidades diferentes.
 - 2026-12-18 — Gravidade por tipo validada: alta para E3 (estouro de saldo) e E2 (faturamento fora da vigência); média para E1 (preço divergente), E4 (SLA abaixo da meta) e E6 (estorno inconsistente); baixa para E5 (fatura sem boletim).
 - 2026-12-18 — Gravidade da E7 (quantidade acima da medida): alta.
+- 2026-12-18 — Encerramento com residual: nota emitida depois do corte por serviço executado antes do corte é válida, mas só dentro de um prazo máximo. Passado o prazo, vira a exceção nova E8. O prazo é configurável por categoria.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -60,9 +62,11 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Propostas da IA, não validadas
 
+- O prazo da E8 conta a partir da data de corte, em dias corridos.
 - SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
 - Arredondamento: o valor devido é arredondado para centavos com meio para cima, antes da comparação.
 
 ## Perguntas em aberto
 
-1. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
+1. **Prazo padrão da nota residual (E8):** quantos dias depois do corte?
+2. **Gravidade da E8:** alta, média ou baixa?
