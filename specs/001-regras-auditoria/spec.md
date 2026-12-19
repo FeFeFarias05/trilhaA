@@ -18,7 +18,8 @@ Entram no escopo as 6 exceções abaixo.
 | E2 | FATURAMENTO_FORA_VIGENCIA | `dt_execucao_servico` posterior à data de corte do encerramento antecipado, dentro de uma suspensão, ou fora do período vigente (início até fim, incluindo prorrogação) |
 | E3 | ESTOURO_SALDO | total faturado menos estornado passa o teto inicial somado aos aditivos |
 | E4 | SLA_ABAIXO_META | `pct_sla_atingido` menor que a meta (padrão 98%) sem deflator aplicado na fatura |
-| E5 | FATURA_SEM_BOLETIM | `id_boletim_ref` nulo, ou `qtd_faturada` maior que `qtd_medida` |
+| E5 | FATURA_SEM_BOLETIM | `id_boletim_ref` nulo |
+| E7 | QUANTIDADE_ACIMA_DO_MEDIDO | `qtd_faturada` maior que `qtd_medida` do boletim referenciado |
 | E6 | ESTORNO_INCONSISTENTE | estorno sem fatura original, ou maior que o valor faturado |
 
 ## Princípios
@@ -41,6 +42,8 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — A diferença vale nos dois sentidos: cobrança a maior e cobrança a menor são exceções, e a exceção informa o sentido.
 - 2026-12-18 — SLA igual ou acima da meta não tem desconto. O desconto só entra abaixo da meta.
 - 2026-12-18 — Estouro de saldo (E3): o saldo é consumido na ordem da data de emissão da NF. Preço e vigência continuam pela data de execução do serviço.
+- 2026-12-18 — A exceção E5 foi separada em duas: E5 (fatura sem boletim) e E7 (quantidade faturada acima da medida), para terem gravidades diferentes.
+- 2026-12-18 — Gravidade por tipo validada: alta para E3 (estouro de saldo) e E2 (faturamento fora da vigência); média para E1 (preço divergente), E4 (SLA abaixo da meta) e E6 (estorno inconsistente); baixa para E5 (fatura sem boletim).
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -56,11 +59,10 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Propostas da IA, não validadas
 
-- Gravidade por tipo: alta para E3 (estouro de saldo) e E2 (faturamento fora da vigência); média para E1 (preço divergente), E4 (SLA abaixo da meta) e E6 (estorno inconsistente); baixa para E5 (fatura sem boletim).
 - SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
 - Arredondamento: o valor devido é arredondado para centavos com meio para cima, antes da comparação.
 
 ## Perguntas em aberto
 
-1. **Gravidade de cada tipo:** qual tipo fica em alta, média e baixa.
+1. **Gravidade da E7 (quantidade acima da medida):** alta, média ou baixa?
 2. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
