@@ -47,6 +47,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Gravidade por tipo validada: alta para E3 (estouro de saldo) e E2 (faturamento fora da vigência); média para E1 (preço divergente), E4 (SLA abaixo da meta) e E6 (estorno inconsistente); baixa para E5 (fatura sem boletim).
 - 2026-12-18 — Gravidade da E7 (quantidade acima da medida): alta.
 - 2026-12-18 — Encerramento com residual: nota emitida depois do corte por serviço executado antes do corte é válida, mas só dentro de um prazo máximo. Passado o prazo, vira a exceção nova E8. O prazo é configurável por categoria.
+- 2026-12-18 — Prazo padrão da nota residual (E8): 90 dias.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -68,5 +69,4 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Perguntas em aberto
 
-1. **Prazo padrão da nota residual (E8):** quantos dias depois do corte?
-2. **Gravidade da E8:** alta, média ou baixa?
+1. **Gravidade da E8:** alta, média ou baixa?
