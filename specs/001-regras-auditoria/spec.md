@@ -38,6 +38,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — SLA (E4): o desconto proporcional é a regra padrão: valor devido = quantidade medida × preço da LPU × (SLA atingido ÷ meta). Cada categoria pode trocar a regra de desconto (por exemplo, faixas) e trocar a meta; 98% é só o padrão.
 - 2026-12-18 — Meta e regra de desconto valem só por categoria. O contrato herda da sua categoria. Exceção por contrato fica fora do escopo.
 - 2026-12-18 — Tolerância de preço (E1 e E4): nenhuma. Qualquer diferença em centavos entre o valor cobrado e o valor devido é exceção.
+- 2026-12-18 — A diferença vale nos dois sentidos: cobrança a maior e cobrança a menor são exceções, e a exceção informa o sentido.
 
 ## Casos de uso validados
 
@@ -45,6 +46,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 |------|---------|--------------------|---------|
 | SLA abaixo da meta | 100 m², R$ 100 o m², SLA 93%, meta 98%, fatura R$ 10.000,00 | valor devido R$ 9.489,80; exceção E4 com diferença de R$ 510,20 | desconto proporcional |
 | Diferença de 1 centavo | valor devido R$ 9.489,80, fatura R$ 9.489,81 | exceção | sem tolerância |
+| Cobrança a menor | valor devido R$ 9.489,80, fatura R$ 9.000,00 | exceção, sentido "a menor", diferença de R$ 489,80 | dois sentidos |
 | Categoria sem regra própria | categoria nova sem configuração | usa meta de 98% e desconto proporcional | regra padrão |
 
 ## Propostas da IA, não validadas
@@ -53,8 +55,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Perguntas em aberto
 
-1. **Diferença para menos:** fatura menor que o valor devido também é exceção, ou só a cobrança a maior?
-2. **SLA exatamente na meta:** 98,00% conta como meta atingida (sem desconto)?
-3. **Estouro de saldo (E3):** considera o saldo em ordem de emissão da NF ou de execução do serviço?
-4. **Severidade:** as exceções têm gravidade diferente na listagem?
-5. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
+1. **SLA exatamente na meta:** 98,00% conta como meta atingida (sem desconto)?
+2. **Estouro de saldo (E3):** considera o saldo em ordem de emissão da NF ou de execução do serviço?
+3. **Severidade:** as exceções têm gravidade diferente na listagem?
+4. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
