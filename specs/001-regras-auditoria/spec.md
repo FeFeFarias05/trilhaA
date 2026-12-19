@@ -8,7 +8,7 @@ A plataforma audita faturas SAP e medições de campo contra o contrato vigente 
 
 ## Decisão da Fernanda
 
-Entram no escopo as 6 exceções abaixo.
+Entram no escopo as 8 exceções abaixo (as 6 iniciais, mais E7 e E8 criadas na entrevista).
 
 ## Exceções
 
@@ -19,9 +19,9 @@ Entram no escopo as 6 exceções abaixo.
 | E3 | ESTOURO_SALDO | total faturado menos estornado passa o teto inicial somado aos aditivos |
 | E4 | SLA_ABAIXO_META | `pct_sla_atingido` menor que a meta (padrão 98%) sem deflator aplicado na fatura |
 | E5 | FATURA_SEM_BOLETIM | `id_boletim_ref` nulo |
+| E6 | ESTORNO_INCONSISTENTE | estorno sem fatura original, ou maior que o valor faturado |
 | E7 | QUANTIDADE_ACIMA_DO_MEDIDO | `qtd_faturada` maior que `qtd_medida` do boletim referenciado |
 | E8 | FATURA_RESIDUAL_FORA_DO_PRAZO | contrato com encerramento antecipado e `dt_emissao_nf` posterior à data de corte somada ao prazo máximo de faturamento residual |
-| E6 | ESTORNO_INCONSISTENTE | estorno sem fatura original, ou maior que o valor faturado |
 
 ## Princípios
 
