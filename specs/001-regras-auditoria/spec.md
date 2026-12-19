@@ -49,6 +49,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Encerramento com residual: nota emitida depois do corte por serviço executado antes do corte é válida, mas só dentro de um prazo máximo. Passado o prazo, vira a exceção nova E8. O prazo é configurável por categoria.
 - 2026-12-18 — Prazo padrão da nota residual (E8): 90 dias.
 - 2026-12-18 — Gravidade da E8 (nota residual fora do prazo): média, já que o prazo de 90 dias é o filtro.
+- 2026-12-18 — Arredondamento: dinheiro é decimal exato, nunca ponto flutuante. Só o valor devido de cada item, depois do desconto de SLA, é fechado em centavos com meio para cima. As demais contas não arredondam. A memória de cálculo mostra o valor exato e o arredondado. A regra de arredondamento é configurável por categoria, e o padrão é meio para cima.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -66,7 +67,6 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 - O prazo da E8 conta a partir da data de corte, em dias corridos.
 - SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
-- Arredondamento: o valor devido é arredondado para centavos com meio para cima, antes da comparação.
 
 ## Perguntas em aberto
 
