@@ -39,6 +39,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Meta e regra de desconto valem só por categoria. O contrato herda da sua categoria. Exceção por contrato fica fora do escopo.
 - 2026-12-18 — Tolerância de preço (E1 e E4): nenhuma. Qualquer diferença em centavos entre o valor cobrado e o valor devido é exceção.
 - 2026-12-18 — A diferença vale nos dois sentidos: cobrança a maior e cobrança a menor são exceções, e a exceção informa o sentido.
+- 2026-12-18 — SLA igual ou acima da meta não tem desconto. O desconto só entra abaixo da meta.
 
 ## Casos de uso validados
 
@@ -47,15 +48,16 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 | SLA abaixo da meta | 100 m², R$ 100 o m², SLA 93%, meta 98%, fatura R$ 10.000,00 | valor devido R$ 9.489,80; exceção E4 com diferença de R$ 510,20 | desconto proporcional |
 | Diferença de 1 centavo | valor devido R$ 9.489,80, fatura R$ 9.489,81 | exceção | sem tolerância |
 | Cobrança a menor | valor devido R$ 9.489,80, fatura R$ 9.000,00 | exceção, sentido "a menor", diferença de R$ 489,80 | dois sentidos |
+| SLA exatamente na meta | SLA 98,00%, meta 98%, fatura igual ao valor sem desconto | sem desconto, sem exceção E4 | igual ou acima da meta não desconta |
 | Categoria sem regra própria | categoria nova sem configuração | usa meta de 98% e desconto proporcional | regra padrão |
 
 ## Propostas da IA, não validadas
 
+- SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
 - Arredondamento: o valor devido é arredondado para centavos com meio para cima, antes da comparação.
 
 ## Perguntas em aberto
 
-1. **SLA exatamente na meta:** 98,00% conta como meta atingida (sem desconto)?
-2. **Estouro de saldo (E3):** considera o saldo em ordem de emissão da NF ou de execução do serviço?
-3. **Severidade:** as exceções têm gravidade diferente na listagem?
-4. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
+1. **Estouro de saldo (E3):** considera o saldo em ordem de emissão da NF ou de execução do serviço?
+2. **Severidade:** as exceções têm gravidade diferente na listagem?
+3. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
