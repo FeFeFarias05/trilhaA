@@ -40,6 +40,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Tolerância de preço (E1 e E4): nenhuma. Qualquer diferença em centavos entre o valor cobrado e o valor devido é exceção.
 - 2026-12-18 — A diferença vale nos dois sentidos: cobrança a maior e cobrança a menor são exceções, e a exceção informa o sentido.
 - 2026-12-18 — SLA igual ou acima da meta não tem desconto. O desconto só entra abaixo da meta.
+- 2026-12-18 — Estouro de saldo (E3): o saldo é consumido na ordem da data de emissão da NF. Preço e vigência continuam pela data de execução do serviço.
 
 ## Casos de uso validados
 
@@ -49,6 +50,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 | Diferença de 1 centavo | valor devido R$ 9.489,80, fatura R$ 9.489,81 | exceção | sem tolerância |
 | Cobrança a menor | valor devido R$ 9.489,80, fatura R$ 9.000,00 | exceção, sentido "a menor", diferença de R$ 489,80 | dois sentidos |
 | SLA exatamente na meta | SLA 98,00%, meta 98%, fatura igual ao valor sem desconto | sem desconto, sem exceção E4 | igual ou acima da meta não desconta |
+| Estouro por ordem de emissão | teto R$ 120.000; NF A (serviço de fevereiro, emitida em abril) R$ 70.000; NF B (serviço de março, emitida em março) R$ 60.000 | NF B consome R$ 60.000 primeiro; NF A estoura o teto em R$ 10.000 e recebe E3 | saldo por data de emissão |
 | Categoria sem regra própria | categoria nova sem configuração | usa meta de 98% e desconto proporcional | regra padrão |
 
 ## Propostas da IA, não validadas
@@ -58,6 +60,5 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Perguntas em aberto
 
-1. **Estouro de saldo (E3):** considera o saldo em ordem de emissão da NF ou de execução do serviço?
-2. **Severidade:** as exceções têm gravidade diferente na listagem?
-3. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
+1. **Severidade:** as exceções têm gravidade diferente na listagem?
+2. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
