@@ -1,6 +1,6 @@
 # 001 — Regras de auditoria (exceções)
 
-Status: rascunho, aguardando aprovação da Fernanda.
+Status: aprovada pela Fernanda.
 
 ## Por quê
 
