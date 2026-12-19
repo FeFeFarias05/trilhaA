@@ -44,6 +44,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Estouro de saldo (E3): o saldo é consumido na ordem da data de emissão da NF. Preço e vigência continuam pela data de execução do serviço.
 - 2026-12-18 — A exceção E5 foi separada em duas: E5 (fatura sem boletim) e E7 (quantidade faturada acima da medida), para terem gravidades diferentes.
 - 2026-12-18 — Gravidade por tipo validada: alta para E3 (estouro de saldo) e E2 (faturamento fora da vigência); média para E1 (preço divergente), E4 (SLA abaixo da meta) e E6 (estorno inconsistente); baixa para E5 (fatura sem boletim).
+- 2026-12-18 — Gravidade da E7 (quantidade acima da medida): alta.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -64,5 +65,4 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Perguntas em aberto
 
-1. **Gravidade da E7 (quantidade acima da medida):** alta, média ou baixa?
-2. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
+1. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
