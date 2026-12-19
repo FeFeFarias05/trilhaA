@@ -41,6 +41,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — A diferença vale nos dois sentidos: cobrança a maior e cobrança a menor são exceções, e a exceção informa o sentido.
 - 2026-12-18 — SLA igual ou acima da meta não tem desconto. O desconto só entra abaixo da meta.
 - 2026-12-18 — Estouro de saldo (E3): o saldo é consumido na ordem da data de emissão da NF. Preço e vigência continuam pela data de execução do serviço.
+- 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
 
@@ -55,10 +56,11 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Propostas da IA, não validadas
 
+- Gravidade por tipo: alta para E3 (estouro de saldo) e E2 (faturamento fora da vigência); média para E1 (preço divergente), E4 (SLA abaixo da meta) e E6 (estorno inconsistente); baixa para E5 (fatura sem boletim).
 - SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
 - Arredondamento: o valor devido é arredondado para centavos com meio para cima, antes da comparação.
 
 ## Perguntas em aberto
 
-1. **Severidade:** as exceções têm gravidade diferente na listagem?
+1. **Gravidade de cada tipo:** qual tipo fica em alta, média e baixa.
 2. **Encerramento com residual:** faturas de serviços executados antes do corte, emitidas depois dele, são válidas?
