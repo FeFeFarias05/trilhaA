@@ -48,6 +48,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Gravidade da E7 (quantidade acima da medida): alta.
 - 2026-12-18 — Encerramento com residual: nota emitida depois do corte por serviço executado antes do corte é válida, mas só dentro de um prazo máximo. Passado o prazo, vira a exceção nova E8. O prazo é configurável por categoria.
 - 2026-12-18 — Prazo padrão da nota residual (E8): 90 dias.
+- 2026-12-18 — Gravidade da E8 (nota residual fora do prazo): média, já que o prazo de 90 dias é o filtro.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -69,4 +70,4 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 
 ## Perguntas em aberto
 
-1. **Gravidade da E8:** alta, média ou baixa?
+Nenhuma.
