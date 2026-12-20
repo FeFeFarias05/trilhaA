@@ -80,10 +80,16 @@ export class AuditoriaService {
         const existentes = await tx.excecao.findMany({ where: { cdContrato } });
         const porChave = new Map(existentes.map((e) => [chave(e.idMovimento, e.codigo), e]));
 
-        const obsoletas = existentes
+        const naoDetectadas = existentes
           .filter((e) => e.status === 'ABERTA' && !detectadas.has(chave(e.idMovimento, e.codigo)))
           .map((e) => e.id);
-        await tx.excecao.deleteMany({ where: { id: { in: obsoletas }, status: 'ABERTA' } });
+        await tx.excecao.deleteMany({
+          where: { id: { in: naoDetectadas }, status: 'ABERTA', decisoes: { none: {} } },
+        });
+        await tx.excecao.updateMany({
+          where: { id: { in: naoDetectadas }, status: 'ABERTA' },
+          data: { obsoleta: true },
+        });
 
         for (const [k, d] of detectadas) {
           const campos = {
@@ -100,7 +106,12 @@ export class AuditoriaService {
               data: { cdContrato, idMovimento: d.idMovimento, codigo: d.codigo, ...campos },
             });
           } else if (atual.status === 'ABERTA') {
-            await tx.excecao.updateMany({ where: { id: atual.id, status: 'ABERTA' }, data: campos });
+            await tx.excecao.updateMany({
+              where: { id: atual.id, status: 'ABERTA' },
+              data: { ...campos, obsoleta: false },
+            });
+          } else if (atual.obsoleta) {
+            await tx.excecao.update({ where: { id: atual.id }, data: { obsoleta: false } });
           }
         }
 

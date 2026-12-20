@@ -1,8 +1,10 @@
-import { BadRequestException, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Papeis, Usuario } from '../auth/decorators';
 import { escopoDaRegional } from '../auth/escopo-da-regional';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { DecidirDto } from '../decisoes/decidir.dto';
+import { DecisoesService } from '../decisoes/decisoes.service';
 import { AuditoriaService } from './auditoria.service';
 import { ContratoParamDto } from './dto/contrato-param.dto';
 import { ListarExcecoesDto } from './dto/listar-excecoes.dto';
@@ -20,7 +22,26 @@ const filtrosDoEscopo = (filtros: ListarExcecoesDto, usuario: UsuarioAutenticado
 
 @Controller()
 export class ExcecoesController {
-  constructor(private readonly auditoria: AuditoriaService) {}
+  constructor(
+    private readonly auditoria: AuditoriaService,
+    private readonly decisoes: DecisoesService,
+  ) {}
+
+  @Post('excecoes/:id/decisoes')
+  @Papeis('AUDITOR')
+  decidir(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() pedido: DecidirDto,
+    @Usuario() usuario: UsuarioAutenticado,
+  ) {
+    return this.decisoes.decidir(id, pedido, usuario.sub, escopoDaRegional(usuario));
+  }
+
+  @Get('excecoes/:id/decisoes')
+  @Papeis('AUDITOR', 'GESTOR')
+  historico(@Param('id', ParseIntPipe) id: number, @Usuario() usuario: UsuarioAutenticado) {
+    return this.decisoes.historico(id, escopoDaRegional(usuario));
+  }
 
   @Post('auditoria/:cdContrato')
   @HttpCode(200)
@@ -54,6 +75,7 @@ export class ExcecoesController {
       valorDevido: dinheiro(e.valorDevido),
       diferenca: dinheiro(e.diferenca),
       status: e.status,
+      obsoleta: e.obsoleta,
       memoriaCalculo: e.memoriaCalculo,
     }));
   }

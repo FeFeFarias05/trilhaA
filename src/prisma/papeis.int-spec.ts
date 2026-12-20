@@ -78,6 +78,53 @@ describe('papel trilha_app', () => {
     await expect(app.categoria.delete({ where: { cdCategoria: 'TESTE-PAPEL' } })).resolves.toMatchObject({ nmCategoria: 'Teste 2' });
   });
 
+  it('insere em decisao_excecao mas não altera nem apaga', async () => {
+    await expect(app.$queryRaw`SELECT count(*) FROM auditoria.decisao_excecao`).resolves.toBeDefined();
+    await expect(app.$executeRawUnsafe('UPDATE auditoria.decisao_excecao SET comentario = comentario')).rejects.toThrow(NEGADO);
+    await expect(app.$executeRawUnsafe('DELETE FROM auditoria.decisao_excecao')).rejects.toThrow(NEGADO);
+    await expect(app.$executeRawUnsafe('TRUNCATE auditoria.decisao_excecao')).rejects.toThrow(NEGADO);
+  });
+
+  it('não altera o histórico por cascata ao mudar o id da exceção', async () => {
+    await admin.categoria.create({ data: { cdCategoria: 'TESTE-PAPEL', nmCategoria: 'Teste' } });
+    const contrato = await admin.contrato.create({
+      data: {
+        cdContrato: 'TESTE-PAPEL',
+        cdCategoria: 'TESTE-PAPEL',
+        cdRegional: 'SUL',
+        dtInicio: new Date('2024-01-01'),
+        dtFimOriginal: new Date('2024-12-31'),
+        vlTetoInicial: 1,
+      },
+    });
+    const movimento = await admin.movimentoFatura.create({
+      data: {
+        nrDocMiro: 'TESTE-PAPEL',
+        linha: 1,
+        cdContrato: contrato.cdContrato,
+        tpMovimento: 'FATURA',
+        dtEmissaoNf: new Date('2024-02-01'),
+        qtdFaturada: 1,
+        vlUnitarioCobrado: 1,
+        vlTotalMovimento: 1,
+      },
+    });
+    const excecao = await admin.excecao.create({
+      data: { cdContrato: contrato.cdContrato, idMovimento: movimento.id, codigo: 'E5', gravidade: 'BAIXA', memoriaCalculo: {} },
+    });
+    try {
+      await app.decisaoExcecao.create({ data: { idExcecao: excecao.id, decisor: 'u', decisao: 'APROVAR' } });
+      await expect(app.$executeRaw`UPDATE auditoria.excecao SET id = id + 100000 WHERE id = ${excecao.id}`).rejects.toThrow(
+        /foreign key|violates/,
+      );
+    } finally {
+      await admin.decisaoExcecao.deleteMany({ where: { idExcecao: excecao.id } });
+      await admin.excecao.delete({ where: { id: excecao.id } });
+      await admin.movimentoFatura.delete({ where: { id: movimento.id } });
+      await admin.contrato.delete({ where: { cdContrato: contrato.cdContrato } });
+    }
+  });
+
   it('usa as sequências de auditoria', async () => {
     await expect(app.$queryRaw`SELECT nextval(pg_get_serial_sequence('auditoria.evento_contratual', 'id'))`).resolves.toBeDefined();
   });
