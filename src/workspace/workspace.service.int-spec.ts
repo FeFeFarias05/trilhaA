@@ -34,7 +34,7 @@ describe('WorkspaceService com o seed', () => {
     await prisma.tbContratosMestre.deleteMany();
   };
 
-  const idDe = async (cdContrato: string, codigo: 'E1' | 'E2' | 'E3' | 'E4' | 'E5', nrDocMiro?: string) =>
+  const idDe = async (cdContrato: string, codigo: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E8', nrDocMiro?: string) =>
     (
       await prisma.excecao.findFirstOrThrow({
         where: { cdContrato, codigo, ...(nrDocMiro && { movimento: { nrDocMiro } }) },
@@ -59,7 +59,10 @@ describe('WorkspaceService com o seed', () => {
       ['10.00', null],
       ['11.00', 'ADITIVO-1'],
     ]);
-    expect(w.linhaDoTempo.vigenteNaCompetencia?.precoVigente?.vlUnitario).toBe('10.00');
+    expect(w.linhaDoTempo.vigenteNaCompetencia?.precoVigente).toMatchObject({
+      vlUnitario: '10.00',
+      nrAditivoOrigem: null,
+    });
     expect(w.clausula?.tipo).toBe('PRECO');
     expect(w.clausula?.texto).toContain('R$ 10,00');
     expect(w.clausula?.nmArquivo).toBe('c-002-contrato.pdf');
@@ -70,6 +73,11 @@ describe('WorkspaceService com o seed', () => {
     expect(w.clausula?.tipo).toBe('ENCERRAMENTO_ANTECIPADO');
     expect(w.clausula?.texto).toContain('encerrado antecipadamente em 30/06/2026');
     expect(w.linhaDoTempo.vigenteNaCompetencia?.dataCorte).toBe('2026-06-30');
+  });
+
+  it('E8 do C-008 usa o encerramento', async () => {
+    const w = await servico.montar(await idDe('C-008', 'E8'));
+    expect(w.clausula?.tipo).toBe('ENCERRAMENTO_ANTECIPADO');
   });
 
   it('E3 do C-009 usa o teto e E4 do C-003 usa o SLA', async () => {

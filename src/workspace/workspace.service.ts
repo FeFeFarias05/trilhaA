@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrecoLpu } from '@prisma/client';
 import { dinheiro, excecaoPublica } from '../excecoes/excecao-publica';
 import { PrismaService } from '../prisma/prisma.service';
 import { precoVigente } from '../vigencia/preco';
@@ -13,6 +14,14 @@ const motivoDa = (memoria: unknown): string | null => {
   const motivo = (memoria as { entradas?: { motivo?: unknown } } | null)?.entradas?.motivo;
   return typeof motivo === 'string' ? motivo : null;
 };
+
+const precoPublico = (p: PrecoLpu) => ({
+  idSeq: p.idSeq,
+  vlUnitario: dinheiro(p.vlUnitario),
+  dtInicioVigencia: dia(p.dtInicioVigencia),
+  dtFimVigencia: dia(p.dtFimVigencia),
+  nrAditivoOrigem: p.nrAditivoOrigem,
+});
 
 @Injectable()
 export class WorkspaceService {
@@ -67,14 +76,14 @@ export class WorkspaceService {
             (e.tipo !== 'SUSPENSAO' || suspensaoNaData([e], competencia)),
         )
         .map((e) => e.id),
-      precoVigente: preco && { idSeq: preco.idSeq, vlUnitario: dinheiro(preco.vlUnitario) },
+      precoVigente: preco && precoPublico(preco),
     };
 
     const { clausula, semClausula } = clausulaDoAlerta({
       codigo: excecao.codigo,
       motivo: motivoDa(excecao.memoriaCalculo),
       competencia,
-      nrAditivoDoPreco: preco?.nrAditivoOrigem ?? null,
+      precoVigente: preco,
       clausulas: clausulas.map((c) => ({
         tipo: c.tipo,
         nrAditivo: c.nrAditivo,
@@ -107,13 +116,7 @@ export class WorkspaceService {
           valor: dinheiro(e.valor),
           trechoLiteral: e.trechoLiteral,
         })),
-        precos: precos.map((p) => ({
-          idSeq: p.idSeq,
-          vlUnitario: dinheiro(p.vlUnitario),
-          dtInicioVigencia: dia(p.dtInicioVigencia),
-          dtFimVigencia: dia(p.dtFimVigencia),
-          nrAditivoOrigem: p.nrAditivoOrigem,
-        })),
+        precos: precos.map(precoPublico),
         vigenteNaCompetencia,
       },
       clausula,

@@ -27,12 +27,15 @@ const evento = (parcial: Partial<EventoFonte>): EventoFonte => ({
   ...parcial,
 });
 
-const base = { motivo: null, competencia: d('2026-03-15'), nrAditivoDoPreco: null, clausulas, eventos: [] };
+const base = { motivo: null, competencia: d('2026-03-15'), precoVigente: { nrAditivoOrigem: null }, clausulas, eventos: [] };
 
 describe('clausulaDoAlerta', () => {
   it('E1 usa a cláusula do aditivo do preço vigente', () => {
-    expect(clausulaDoAlerta({ ...base, codigo: 'E1', nrAditivoDoPreco: 'ADITIVO-1' }).clausula?.texto).toBe('reajuste');
+    expect(
+      clausulaDoAlerta({ ...base, codigo: 'E1', precoVigente: { nrAditivoOrigem: 'ADITIVO-1' } }).clausula?.texto,
+    ).toBe('reajuste');
     expect(clausulaDoAlerta({ ...base, codigo: 'E1' }).clausula?.texto).toBe('preço original');
+    expect(clausulaDoAlerta({ ...base, codigo: 'E1', precoVigente: null }).semClausula).toBe(SEM_CLAUSULA_ENCONTRADA);
   });
 
   it.each([
@@ -58,6 +61,18 @@ describe('clausulaDoAlerta', () => {
     const eventos = [evento({ tipo: 'ENCERRAMENTO_ANTECIPADO', dtInicio: null, trechoLiteral: 'corte' })];
     expect(clausulaDoAlerta({ ...base, codigo: 'E2', motivo: 'APOS_CORTE', eventos }).clausula?.texto).toBe('corte');
     expect(clausulaDoAlerta({ ...base, codigo: 'E8', eventos }).clausula?.texto).toBe('corte');
+  });
+
+  it('com dois encerramentos, usa o que define o corte', () => {
+    const eventos = [
+      evento({ tipo: 'ENCERRAMENTO_ANTECIPADO', dtFim: d('2026-08-31'), trechoLiteral: 'tardio' }),
+      evento({ tipo: 'ENCERRAMENTO_ANTECIPADO', dtFim: d('2026-06-30'), trechoLiteral: 'corte' }),
+    ];
+    expect(clausulaDoAlerta({ ...base, codigo: 'E8', eventos }).clausula?.texto).toBe('corte');
+  });
+
+  it('E2 com motivo desconhecido não chuta o prazo', () => {
+    expect(clausulaDoAlerta({ ...base, codigo: 'E2', motivo: null }).semClausula).toBe(SEM_CLAUSULA_ENCONTRADA);
   });
 
   it.each(['APOS_FIM', 'ANTES_DO_INICIO'])('E2 %s usa o prazo', (motivo) => {

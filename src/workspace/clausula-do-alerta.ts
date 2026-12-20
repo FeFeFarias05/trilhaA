@@ -35,6 +35,15 @@ const achou = (c: ClausulaMostrada | undefined | null): ResultadoClausula =>
 const doContrato = (clausulas: ClausulaFonte[], tipo: ClausulaFonte['tipo'], nrAditivo: string | null = null) =>
   clausulas.find((c) => c.tipo === tipo && c.nrAditivo === nrAditivo);
 
+function encerramentoDoCorte(eventos: EventoFonte[]): ClausulaMostrada | undefined {
+  const aprovados = eventos.filter((e) => e.tipo === 'ENCERRAMENTO_ANTECIPADO' && e.status === 'APROVADO' && e.dtFim);
+  const corte = Math.min(...aprovados.map((e) => e.dtFim?.getTime() ?? Number.POSITIVE_INFINITY));
+  const evento = aprovados.find((e) => e.dtFim?.getTime() === corte && e.trechoLiteral);
+  return evento?.trechoLiteral
+    ? { tipo: evento.tipo, texto: evento.trechoLiteral, nmArquivo: evento.nmArquivo }
+    : undefined;
+}
+
 function doEvento(
   eventos: EventoFonte[],
   tipo: EventoFonte['tipo'],
@@ -48,20 +57,20 @@ export function clausulaDoAlerta(entrada: {
   codigo: CodigoExcecao;
   motivo: string | null;
   competencia: Date | null;
-  nrAditivoDoPreco: string | null;
+  precoVigente: { nrAditivoOrigem: string | null } | null;
   clausulas: ClausulaFonte[];
   eventos: EventoFonte[];
 }): ResultadoClausula {
   const { codigo, motivo, competencia, clausulas, eventos } = entrada;
   switch (codigo) {
     case 'E1':
-      return achou(doContrato(clausulas, 'PRECO', entrada.nrAditivoDoPreco));
+      return achou(entrada.precoVigente && doContrato(clausulas, 'PRECO', entrada.precoVigente.nrAditivoOrigem));
     case 'E3':
       return achou(doContrato(clausulas, 'TETO'));
     case 'E4':
       return achou(doContrato(clausulas, 'SLA'));
     case 'E8':
-      return achou(doEvento(eventos, 'ENCERRAMENTO_ANTECIPADO'));
+      return achou(encerramentoDoCorte(eventos));
     case 'E2':
       if (motivo === 'SUSPENSO' && competencia) {
         const t = competencia.getTime();
@@ -73,8 +82,9 @@ export function clausulaDoAlerta(entrada: {
           ),
         );
       }
-      if (motivo === 'APOS_CORTE') return achou(doEvento(eventos, 'ENCERRAMENTO_ANTECIPADO'));
-      return achou(doContrato(clausulas, 'PRAZO'));
+      if (motivo === 'APOS_CORTE') return achou(encerramentoDoCorte(eventos));
+      if (motivo === 'APOS_FIM' || motivo === 'ANTES_DO_INICIO') return achou(doContrato(clausulas, 'PRAZO'));
+      return achou(undefined);
     default:
       return { clausula: null, semClausula: SEM_CLAUSULA_OPERACIONAL };
   }
