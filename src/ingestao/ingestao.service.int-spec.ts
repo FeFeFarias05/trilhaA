@@ -199,6 +199,21 @@ describe('IngestaoService', () => {
     expect((await prisma.documentoGed.findUniqueOrThrow({ where: { idAnexo: 'OBS-C1' } })).conteudoTexto).toBeNull();
   });
 
+  it('anexo do GED com prefixo OBS- falha citando o id', async () => {
+    await contratoOrigem();
+    await prisma.tbAnexosGed.create({
+      data: {
+        idAnexo: 'OBS-C1',
+        cdContrato: 'C1',
+        tpDocumento: 'TERMO',
+        nmArquivo: 'x.pdf',
+        dtUpload: '01/01/2024',
+        conteudoExtraidoTxt: 'texto',
+      },
+    });
+    await expect(servico.ingerir()).rejects.toThrow('tb_anexos_ged OBS-C1');
+  });
+
   it('é idempotente e preserva eventos de IA', async () => {
     await contratoOrigem({ vlAditivo1: 20000, dtProrrogacaoFim: '30/06/2025' });
     await prisma.tbItensLpuOrigem.create({

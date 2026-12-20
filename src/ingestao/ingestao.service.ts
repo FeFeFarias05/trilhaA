@@ -19,7 +19,8 @@ const data = (texto: string, tabela: string, chave: string): Date => {
 const dataOpcional = (texto: string | null, tabela: string, chave: string): Date | null =>
   texto === null ? null : data(texto, tabela, chave);
 
-const positivo = (valor: Prisma.Decimal | null): valor is Prisma.Decimal => valor !== null && valor.greaterThan(0);
+const positivo = (valor: Prisma.Decimal | null): valor is Prisma.Decimal =>
+  valor !== null && valor.greaterThan(0);
 
 @Injectable()
 export class IngestaoService {
@@ -77,6 +78,23 @@ export class IngestaoService {
   }
 
   private async documentos(tx: Prisma.TransactionClient): Promise<void> {
+    for (const d of await tx.tbAnexosGed.findMany()) {
+      if (d.idAnexo.startsWith('OBS-')) {
+        throw new Error(`tb_anexos_ged ${d.idAnexo}: prefixo OBS- é reservado para ds_obs_juridica`);
+      }
+      const campos = {
+        cdContrato: d.cdContrato,
+        tpDocumento: d.tpDocumento,
+        nmArquivo: d.nmArquivo,
+        dtUpload: data(d.dtUpload, 'tb_anexos_ged', d.idAnexo),
+        conteudoTexto: d.conteudoExtraidoTxt,
+      };
+      await tx.documentoGed.upsert({
+        where: { idAnexo: d.idAnexo },
+        create: { idAnexo: d.idAnexo, ...campos },
+        update: campos,
+      });
+    }
     for (const c of await tx.tbContratosMestre.findMany()) {
       const idAnexo = `OBS-${c.cdContrato}`;
       const texto = c.dsObsJuridica?.trim() ? c.dsObsJuridica : null;
@@ -92,20 +110,6 @@ export class IngestaoService {
         conteudoTexto: texto,
       };
       await tx.documentoGed.upsert({ where: { idAnexo }, create: { idAnexo, ...campos }, update: campos });
-    }
-    for (const d of await tx.tbAnexosGed.findMany()) {
-      const campos = {
-        cdContrato: d.cdContrato,
-        tpDocumento: d.tpDocumento,
-        nmArquivo: d.nmArquivo,
-        dtUpload: data(d.dtUpload, 'tb_anexos_ged', d.idAnexo),
-        conteudoTexto: d.conteudoExtraidoTxt,
-      };
-      await tx.documentoGed.upsert({
-        where: { idAnexo: d.idAnexo },
-        create: { idAnexo: d.idAnexo, ...campos },
-        update: campos,
-      });
     }
   }
 

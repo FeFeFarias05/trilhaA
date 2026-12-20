@@ -42,7 +42,7 @@ const hash = (texto: string): string => createHash('sha256').update(texto).diges
 
 export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<void> {
   const documentos = await tx.documentoGed.findMany({
-    where: { conteudoTexto: { not: null } },
+    orderBy: { idAnexo: 'asc' },
     select: {
       idAnexo: true,
       cdContrato: true,
@@ -52,11 +52,10 @@ export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<voi
   });
   for (const d of documentos) {
     const texto = d.conteudoTexto?.trim();
-    if (!texto) continue;
-    const novo = hash(texto);
-    if (d.extracao?.hashTexto === novo) continue;
+    const novo = texto ? hash(texto) : null;
+    if ((d.extracao?.hashTexto ?? null) === novo) continue;
     const pendente = {
-      hashTexto: novo,
+      hashTexto: novo ?? '',
       status: 'PENDENTE' as const,
       tentativas: 0,
       erro: null,
@@ -80,6 +79,10 @@ export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<voi
         comentario: 'o texto do documento mudou',
       })),
     });
+    if (novo === null) {
+      await tx.extracaoDocumento.delete({ where: { idAnexo: d.idAnexo } });
+      continue;
+    }
     await tx.extracaoDocumento.upsert({
       where: { idAnexo: d.idAnexo },
       create: { idAnexo: d.idAnexo, ...pendente },
@@ -172,7 +175,7 @@ export class ExtracaoService {
     for (;;) {
       const proximo = await this.prisma.extracaoDocumento.findFirst({
         where: { status: 'PENDENTE' },
-        orderBy: { atualizadoEm: 'asc' },
+        orderBy: [{ atualizadoEm: 'asc' }, { idAnexo: 'asc' }],
         select: { idAnexo: true, hashTexto: true },
       });
       if (!proximo) return null;
