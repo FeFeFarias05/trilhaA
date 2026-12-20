@@ -1,5 +1,7 @@
 # Regras de auditoria (trilhaA) — Plano
 
+Status: aprovado.
+
 **Objetivo:** dado o seed de 12 contratos, a API ingere a origem, consolida vigência, preço e saldo, detecta as exceções E1 a E8 de forma determinística e as serve ordenadas por gravidade.
 
 **Arquitetura:** funções puras para as regras (preço vigente, vigência, valor devido, detectores), que recebem dados já carregados e devolvem exceções com memória de cálculo. Serviços finos com Prisma carregam os dados, gravam e orquestram. O saldo é recalculado dentro de uma transação que trava a linha de `saldo_contrato`. As regras configuráveis por categoria vêm da tabela `categoria` e são resolvidas por nome em um mapa de estratégias.
