@@ -1,6 +1,6 @@
 # Tarefas — Spec 012
 
-- [ ] Testes da tabela de aceite (falhando).
-- [ ] Documento da observação na ingestão.
-- [ ] README.
-- [ ] Testes, tsc e revisão.
+- [x] Testes da tabela de aceite (falhando).
+- [x] Documento da observação na ingestão.
+- [x] README.
+- [x] Testes, tsc e revisão.

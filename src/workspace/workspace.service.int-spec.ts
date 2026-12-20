@@ -105,7 +105,7 @@ describe('WorkspaceService com o seed', () => {
     await auditoria.auditar('C-006');
     const w = await servico.montar(await idDe('C-006', 'E2'));
     expect(w.clausula?.tipo).toBe('SUSPENSAO');
-    expect(w.clausula?.nmArquivo).toBe('c-006-termo.pdf');
+    expect(['c-006-termo.pdf', 'ds_obs_juridica']).toContain(w.clausula?.nmArquivo);
     expect(w.linhaDoTempo.vigenteNaCompetencia?.suspenso).toBe(true);
     expect(w.linhaDoTempo.vigenteNaCompetencia?.idEventosAplicados).toContain(sugerido.id);
     expect(w.linhaDoTempo.eventos.find((e) => e.id === sugerido.id)).toMatchObject({

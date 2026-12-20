@@ -19,8 +19,7 @@ const data = (texto: string, tabela: string, chave: string): Date => {
 const dataOpcional = (texto: string | null, tabela: string, chave: string): Date | null =>
   texto === null ? null : data(texto, tabela, chave);
 
-const positivo = (valor: Prisma.Decimal | null): valor is Prisma.Decimal =>
-  valor !== null && valor.greaterThan(0);
+const positivo = (valor: Prisma.Decimal | null): valor is Prisma.Decimal => valor !== null && valor.greaterThan(0);
 
 @Injectable()
 export class IngestaoService {
@@ -78,6 +77,22 @@ export class IngestaoService {
   }
 
   private async documentos(tx: Prisma.TransactionClient): Promise<void> {
+    for (const c of await tx.tbContratosMestre.findMany()) {
+      const idAnexo = `OBS-${c.cdContrato}`;
+      const texto = c.dsObsJuridica?.trim() ? c.dsObsJuridica : null;
+      if (texto === null) {
+        await tx.documentoGed.updateMany({ where: { idAnexo }, data: { conteudoTexto: null } });
+        continue;
+      }
+      const campos = {
+        cdContrato: c.cdContrato,
+        tpDocumento: 'OBS_JURIDICA',
+        nmArquivo: 'ds_obs_juridica',
+        dtUpload: data(c.dtInicioOrig, 'tb_contratos_mestre', c.cdContrato),
+        conteudoTexto: texto,
+      };
+      await tx.documentoGed.upsert({ where: { idAnexo }, create: { idAnexo, ...campos }, update: campos });
+    }
     for (const d of await tx.tbAnexosGed.findMany()) {
       const campos = {
         cdContrato: d.cdContrato,

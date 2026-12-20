@@ -453,4 +453,30 @@ describe('extração de eventos e sugestões com o seed', () => {
       }),
     ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
   });
+
+  it('observação jurídica: suspensão só nela vira sugestão; repetida no GED ou na prorrogação não duplica', async () => {
+    const mock = new ExtracaoService(prisma, { modo: 'mock', modelo: 'mock', esperasMs: [] });
+    expect(
+      await prisma.eventoContratual.count({ where: { cdContrato: 'C-006', origem: 'IA', tipo: 'SUSPENSAO' } }),
+    ).toBe(1);
+    expect(await prisma.eventoContratual.count({ where: { idAnexo: 'OBS-C-005' } })).toBe(0);
+    await prisma.tbContratosMestre.update({
+      where: { cdContrato: 'C-011' },
+      data: { dsObsJuridica: 'Ficam suspensos os serviços de 10/09/2026 a 20/09/2026.' },
+    });
+    await new IngestaoService(prisma).ingerir();
+    await mock.processarPendentes();
+    const sugestao = await prisma.eventoContratual.findFirstOrThrow({
+      where: { idAnexo: 'OBS-C-011' },
+      include: { documento: true },
+    });
+    expect(sugestao).toMatchObject({ tipo: 'SUSPENSAO', status: 'SUGERIDO' });
+    expect(sugestao.documento?.nmArquivo).toBe('ds_obs_juridica');
+    await prisma.tbContratosMestre.update({
+      where: { cdContrato: 'C-011' },
+      data: { dsObsJuridica: 'Ficam suspensos os serviços de 10/09/2026 a 25/09/2026.' },
+    });
+    await new IngestaoService(prisma).ingerir();
+    expect((await prisma.eventoContratual.findUniqueOrThrow({ where: { id: sugestao.id } })).status).toBe('OBSOLETO');
+  });
 });

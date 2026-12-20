@@ -185,7 +185,7 @@ As cláusulas ficam na tabela `clausula`, com o trecho literal do documento de c
 
 ## Extração de eventos com IA
 
-Os documentos do GED viram sugestões de eventos (suspensão, prorrogação, encerramento antecipado e aditivo de valor) que só passam a valer depois que um auditor aprova.
+Os documentos do GED e a observação jurídica do contrato (`ds_obs_juridica`) viram sugestões de eventos (suspensão, prorrogação, encerramento antecipado e aditivo de valor) que só passam a valer depois que um auditor aprova. A observação entra como documento `OBS-<cd_contrato>` (arquivo `ds_obs_juridica`) na camada de auditoria, sem alterar a origem; evento repetido entre a observação, o GED e as colunas estruturadas é descartado.
 
 - **Fila.** A ingestão calcula o hash SHA-256 do texto de cada documento. Texto novo ou alterado vira `PENDENTE` em `extracao_documento`; texto igual não é extraído de novo. Quando o texto muda, as sugestões daquele documento ainda pendentes viram `OBSOLETO`, saem da lista e da linha do tempo e ganham no histórico uma linha `OBSOLETAR` do decisor "sistema"; aprovadas e rejeitadas não mudam. Um processador dentro da API pega um pendente por vez (a cada 10 s e ao subir), tenta até 3 vezes (espera 2 s e depois 4 s) e, se não conseguir, marca `FALHOU`.
 - **Modo.** `GEMINI_MODE=mock` usa um leitor de padrões de texto, sem chave. `GEMINI_MODE=real` chama o Gemini (`GEMINI_MODEL`, padrão `gemini-3.5-flash-lite`) com resposta em JSON de esquema fixo. CPF, CNPJ, e-mail, CEP e telefone do texto são mascarados antes do envio. Cada sugestão grava a origem (`mock: leitor de padrões` ou o modelo).
