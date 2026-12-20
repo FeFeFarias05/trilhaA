@@ -1,6 +1,6 @@
 # Plano 002 — Detectores por categoria
 
-Status: rascunho, aguardando aprovação.
+Status: aprovada.
 
 ## Abordagem
 

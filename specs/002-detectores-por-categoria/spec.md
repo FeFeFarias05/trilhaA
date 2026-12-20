@@ -1,6 +1,6 @@
 # Spec 002 — Detectores por categoria (Strategy)
 
-Status: rascunho, aguardando aprovação.
+Status: aprovada.
 
 ## Por quê
 
