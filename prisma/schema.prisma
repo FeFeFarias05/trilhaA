@@ -28,6 +28,7 @@ enum StatusEvento {
   SUGERIDO
   APROVADO
   REJEITADO
+  OBSOLETO
 
   @@schema("auditoria")
 }

@@ -399,4 +399,22 @@ describe('extração de eventos e sugestões com o seed', () => {
     const c007 = await sugestaoDo('C-007');
     expect((await sugestoes.historico(c007.id)).map((d) => [d.acao, d.decisor])).toEqual([['APROVAR', 'seed']]);
   });
+
+  it('texto alterado torna obsoletas as sugestões pendentes do documento; a nova entra mesmo sendo igual', async () => {
+    const mock = new ExtracaoService(prisma, { modo: 'mock', modelo: 'mock', esperasMs: [] });
+    await novoTermo('GED-C-010-T1', 'C-010', 'Ficam suspensos os serviços de 10/08/2026 a 20/08/2026.');
+    await mock.processarPendentes();
+    const antiga = await prisma.eventoContratual.findFirstOrThrow({ where: { idAnexo: 'GED-C-010-T1' } });
+    await prisma.tbAnexosGed.update({
+      where: { idAnexo: 'GED-C-010-T1' },
+      data: { conteudoExtraidoTxt: 'Ficam suspensos os serviços de 10/08/2026 a 20/08/2026. Sem faturamento.' },
+    });
+    await new IngestaoService(prisma).ingerir();
+    expect((await prisma.eventoContratual.findUniqueOrThrow({ where: { id: antiga.id } })).status).toBe('OBSOLETO');
+    expect((await sugestoes.listar('Nordeste')).map((x) => x.id)).not.toContain(antiga.id);
+    await mock.processarPendentes();
+    const atuais = await prisma.eventoContratual.findMany({ where: { idAnexo: 'GED-C-010-T1', status: 'SUGERIDO' } });
+    expect(atuais).toHaveLength(1);
+    expect(atuais[0].id).not.toBe(antiga.id);
+  });
 });

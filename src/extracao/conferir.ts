@@ -84,6 +84,7 @@ const repete = (s: Sugestao, existentes: EventoExistente[]): boolean =>
   existentes.some(
     (e) =>
       e.status !== 'REJEITADO' &&
+      e.status !== 'OBSOLETO' &&
       e.tipo === s.tipo &&
       dia(e.dtInicio) === s.dtInicio &&
       dia(e.dtFim) === s.dtFim &&

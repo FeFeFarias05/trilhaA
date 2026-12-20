@@ -55,6 +55,10 @@ export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<voi
       sugeridos: 0,
       descartes: {},
     };
+    await tx.eventoContratual.updateMany({
+      where: { idAnexo: d.idAnexo, origem: 'IA', status: 'SUGERIDO' },
+      data: { status: 'OBSOLETO' },
+    });
     await tx.extracaoDocumento.upsert({
       where: { idAnexo: d.idAnexo },
       create: { idAnexo: d.idAnexo, ...pendente },
