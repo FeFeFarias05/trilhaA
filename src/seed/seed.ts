@@ -25,6 +25,7 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
       vlAditivo1: c.aditivo1 ?? null,
       dsObsJuridica: c.obs,
     })),
+    skipDuplicates: true,
   });
   await prisma.tbItensLpuOrigem.createMany({
     data: CONTRATOS.flatMap((c) =>
@@ -37,6 +38,7 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
         dtFimVigencia: null,
       })),
     ),
+    skipDuplicates: true,
   });
   await prisma.tbMedicoesCampo.createMany({
     data: CONTRATOS.flatMap((c) =>
@@ -50,26 +52,13 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
                 dtExecucaoServico: m.execucao,
                 dtAprovacaoCampo: m.execucao,
                 qtdMedida: m.qtdMedida ?? m.qtd,
-                pctSlaAtingido: m.sla ?? 100,
+                pctSlaAtingido: m.sla ?? '100',
               },
             ]
           : [],
       ),
     ),
-  });
-  await prisma.tbFaturasSap.createMany({
-    data: CONTRATOS.flatMap((c) =>
-      c.movimentos.map((m) => ({
-        nrDocMiro: m.doc,
-        cdContrato: c.cdContrato,
-        idBoletimRef: m.execucao ? `B-${m.doc}` : (m.boletimRef ?? null),
-        tpMovimento: m.estorno ? 'ESTORNO' : 'FATURA',
-        dtEmissaoNf: m.emissao,
-        qtdFaturada: m.qtd,
-        vlUnitarioCobrado: m.unitario,
-        vlTotalMovimento: new Prisma.Decimal(m.qtd).mul(m.unitario),
-      })),
-    ),
+    skipDuplicates: true,
   });
   await prisma.tbAnexosGed.createMany({
     data: CONTRATOS.flatMap((c) =>
@@ -86,11 +75,28 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
           ]
         : [],
     ),
+    skipDuplicates: true,
   });
+  if ((await prisma.tbFaturasSap.count()) === 0) {
+    await prisma.tbFaturasSap.createMany({
+      data: CONTRATOS.flatMap((c) =>
+        c.movimentos.map((m) => ({
+          nrDocMiro: m.doc,
+          cdContrato: c.cdContrato,
+          idBoletimRef: m.execucao ? `B-${m.doc}` : (m.boletimRef ?? null),
+          tpMovimento: m.estorno ? 'ESTORNO' : 'FATURA',
+          dtEmissaoNf: m.emissao,
+          qtdFaturada: m.qtd,
+          vlUnitarioCobrado: m.unitario,
+          vlTotalMovimento: new Prisma.Decimal(m.qtd).mul(m.unitario),
+        })),
+      ),
+    });
+  }
 }
 
 export async function executarSeed(prisma: PrismaService): Promise<void> {
-  if ((await prisma.tbContratosMestre.count()) > 0) {
+  if ((await prisma.saldoContrato.count()) >= CONTRATOS.length) {
     logger.log('Origem já populada, seed ignorado');
     return;
   }
@@ -106,6 +112,8 @@ export async function executarSeed(prisma: PrismaService): Promise<void> {
 
   for (const c of CONTRATOS) {
     if (!c.eventoIa || !c.anexo) continue;
+    const existente = await prisma.eventoContratual.count({ where: { cdContrato: c.cdContrato, origem: 'IA' } });
+    if (existente > 0) continue;
     const e = c.eventoIa;
     await prisma.eventoContratual.create({
       data: {
