@@ -18,11 +18,55 @@ docker compose up --build
 
 Verificação: http://localhost:3001/health
 
+Ao subir, a API aplica as migrações, roda o seed (`npm run seed`, só popula se a origem estiver vazia) e audita os contratos.
+
+## Contratos do seed
+
+Datas de 2026, regionais Sul, Nordeste e Sudeste. Detalhes em `specs/001-regras-auditoria/seed.md`.
+
+- C-001 (LIMP, Sul): contrato limpo, de controle; nenhuma exceção.
+- C-002 (LIMP, Sul): reajuste de R$ 10 para R$ 11 desde 01/05; serviço de abril cobrado a R$ 11 gera E1.
+- C-003 (LIMP, Nordeste): SLA 93% contra meta 98%; três E4 (a maior, a menor e por 1 centavo).
+- C-004 (ELET, Sudeste): SLA 96% em categoria de meta 95%; nenhuma exceção.
+- C-005 (LIMP, Sul): prorrogado sem verba até 30/06; serviço de julho gera E2.
+- C-006 (VIGI, Nordeste): suspensão de 10/03 a 20/03 só em texto livre, sugerida pela IA; E2 só depois de aprovada.
+- C-007 (LIMP, Sudeste): encerramento antecipado em 30/06; residual de 10/07 válido, serviço de 05/07 gera E2.
+- C-008 (VIGI, Sul): corte em 30/06 e prazo residual de 60 dias; nota de 15/12 gera E8.
+- C-009 (ELET, Sul): teto de R$ 120.000; nota A (fevereiro, emitida em abril) estoura o saldo e gera E3.
+- C-010 (LIMP, Nordeste): fatura sem boletim gera E5; 120 m² faturados para 100 m² medidos gera E7.
+- C-011 (ELET, Nordeste): estornos; documentos 5002 e 5003 geram E6, 5001 não.
+- C-012 (LIMP, Sudeste): aditivo de R$ 20.000 evita o E3; texto jurídico sem informação útil não gera evento.
+
+Listar as exceções, ordenadas por gravidade (ALTA, MEDIA, BAIXA):
+
+```bash
+curl localhost:3001/excecoes
+```
+
+Reauditar um contrato:
+
+```bash
+curl -X POST localhost:3001/auditoria/C-007
+```
+
 ## Testes
 
 ```bash
 npm test
 ```
+
+Testes de integração (exigem o banco no ar: `docker compose up -d db`, com `DATABASE_URL` apontando para `localhost:5432`):
+
+```bash
+npm run test:int
+```
+
+Atenção:
+
+- `npm run test:int` apaga todas as tabelas do banco para o qual `DATABASE_URL` aponta, inclusive os dados de demonstração do seed. Use um banco separado ou reinicie a api para repopular.
+- `npm run seed` roda `dist/seed/main`, então exige `npm run build` antes.
+- Troque `POSTGRES_PASSWORD` no `.env` antes de compartilhar a máquina ou a porta.
+- A api escuta somente em localhost (`127.0.0.1:3001`) até a spec de autenticação.
 
 ## Hooks do git
 
