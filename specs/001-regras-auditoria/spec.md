@@ -1,6 +1,6 @@
 # 001 — Regras de auditoria (exceções)
 
-Status: aprovada pela Fernanda.
+Status: aprovada.
 
 ## Por quê
 

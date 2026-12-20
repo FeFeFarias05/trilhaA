@@ -1,6 +1,6 @@
 # 001 — Contratos de exemplo do seed
 
-Status: lista aprovada pela Fernanda em 2026-12-19. Valores inventados, datas de origem em `DD/MM/YYYY`.
+Status: lista aprovada em 2026-12-19. Valores inventados, datas de origem em `DD/MM/YYYY`.
 
 ## Categorias
 
