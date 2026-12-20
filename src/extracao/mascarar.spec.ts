@@ -1,6 +1,20 @@
 import { mascarar } from './mascarar';
 
+const CASOS: [string, string][] = [
+  ['Sede na Rua das Flores, 123, Centro', 'Sede na [ENDEREÇO], Centro'],
+  ['Av. Brasil, nº 4500 - sala 2', '[ENDEREÇO] - sala 2'],
+  ['assinado por João da Silva em 01/02/2026', 'assinado por [NOME] em 01/02/2026'],
+  ['Fiscal do contrato: Maria Souza Lima', 'Fiscal do contrato: [NOME]'],
+  ['representada por Dra. Ana Beatriz', 'representada por [NOME]'],
+  ['CONSTRUTORA ALFA LTDA executa o serviço', 'CONSTRUTORA ALFA LTDA executa o serviço'],
+  ['suspenso de 01/03/2026 a 31/03/2026 por R$ 10.000,00', 'suspenso de 01/03/2026 a 31/03/2026 por R$ 10.000,00'],
+];
+
 describe('mascarar', () => {
+  it.each(CASOS)('nomes e endereços: %s', (entrada, saida) => {
+    expect(mascarar(entrada)).toBe(saida);
+  });
+
   it.each([
     ['assinado por 123.456.789-09', 'assinado por [CPF]'],
     ['CPF 12345678909', 'CPF [CPF]'],

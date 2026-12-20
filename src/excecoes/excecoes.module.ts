@@ -9,19 +9,22 @@ import { SugestoesService } from '../sugestoes/sugestoes.service';
 import { SaldoModule } from '../saldo/saldo.module';
 import { DecisoesService } from '../decisoes/decisoes.service';
 import { WorkspaceService } from '../workspace/workspace.service';
+import { ContratosController } from '../contratos/contratos.controller';
+import { ContratosService } from '../contratos/contratos.service';
 import { AuditoriaService } from './auditoria.service';
 import { ExcecoesController } from './excecoes.controller';
 import { RegistroDetectores } from './registro-detectores';
 
 @Module({
   imports: [SaldoModule],
-  controllers: [ExcecoesController, SugestoesController],
+  controllers: [ExcecoesController, SugestoesController, ContratosController],
   providers: [
     AuditoriaService,
     DecisoesService,
     WorkspaceService,
     RegistroDetectores,
     SugestoesService,
+    ContratosService,
     ExtracaoWorker,
     {
       provide: ExtracaoService,
