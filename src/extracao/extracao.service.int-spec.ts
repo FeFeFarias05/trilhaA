@@ -348,4 +348,15 @@ describe('extração de eventos e sugestões com o seed', () => {
     });
     expect(eventos.map((e) => e.dtFim?.toISOString().slice(0, 10))).toEqual(['2028-01-31']);
   });
+
+  it('o banco recusa mudar uma decisão já tomada, mesmo fora da API', async () => {
+    const rejeitada = await prisma.eventoContratual.findFirstOrThrow({ where: { idAnexo: 'GED-C-001-T1' } });
+    expect(rejeitada.status).toBe('REJEITADO');
+    await expect(
+      prisma.eventoContratual.update({ where: { id: rejeitada.id }, data: { status: 'APROVADO' } }),
+    ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
+    await expect(
+      prisma.eventoContratual.update({ where: { id: rejeitada.id }, data: { decididoPor: 'outra pessoa' } }),
+    ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
+  });
 });
