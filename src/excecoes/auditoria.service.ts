@@ -5,14 +5,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SaldoService } from '../saldo/saldo.service';
 import { dataCorte } from '../vigencia/vigencia';
 import { precoVigente } from '../vigencia/preco';
-import {
-  detectarFaturaSemBoletim,
-  detectarPrecoDivergente,
-  detectarQuantidadeAcimaMedido,
-  detectarSlaAbaixoMeta,
-} from './detectores/item';
-import { detectarEstornoInconsistente, detectarEstouroSaldo } from './detectores/saldo';
-import { detectarForaVigencia, detectarResidualForaDoPrazo } from './detectores/vigencia';
+import { executarDetectores } from './executar-detectores';
+import { RegistroDetectores } from './registro-detectores';
 import { ContextoMovimento, ExcecaoDetectada } from './tipos';
 import { ListarExcecoesDto } from './dto/listar-excecoes.dto';
 
@@ -28,6 +22,7 @@ export class AuditoriaService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly saldo: SaldoService,
+    private readonly registro: RegistroDetectores,
   ) {}
 
   async auditar(cdContrato: string): Promise<ResultadoAuditoria> {
@@ -51,7 +46,7 @@ export class AuditoriaService {
     const corte = dataCorte(eventos);
     const boletins = new Map(medicoes.map((m) => [m.idBoletim, m]));
 
-    const excecoes: ExcecaoDetectada[] = [];
+    const contextos: ContextoMovimento[] = [];
     const pendencias: ResultadoAuditoria['pendencias'] = [];
     for (const movimento of movimentos) {
       const boletim = (movimento.idBoletimRef && boletins.get(movimento.idBoletimRef)) || null;
@@ -61,25 +56,12 @@ export class AuditoriaService {
       if (boletim && preco === null && movimento.tpMovimento === 'FATURA') {
         pendencias.push({ idMovimento: movimento.id, motivo: 'SEM_PRECO_VIGENTE' });
       }
-      const ctx: ContextoMovimento = { movimento, boletim, precoVigente: preco, regras };
-      const detectadas = [
-        detectarPrecoDivergente(ctx),
-        detectarSlaAbaixoMeta(ctx),
-        detectarQuantidadeAcimaMedido(ctx),
-        detectarFaturaSemBoletim(ctx),
-        detectarForaVigencia({ movimento, boletim, janela }),
-        detectarResidualForaDoPrazo({
-          movimento,
-          boletim,
-          corte,
-          prazoResidualDias: regras.prazoResidualDias,
-        }),
-      ];
-      for (const d of detectadas) if (d) excecoes.push(d);
+      contextos.push({ movimento, boletim, precoVigente: preco, regras, janela, corte });
     }
-    excecoes.push(
-      ...detectarEstouroSaldo(tetoTotal, movimentos, lancamentos),
-      ...detectarEstornoInconsistente(movimentos),
+    const excecoes = executarDetectores(
+      contextos,
+      { tetoTotal, movimentos, lancamentos },
+      this.registro.detectoresDe(contrato.cdCategoria),
     );
 
     await this.persistir(cdContrato, excecoes, pendencias);

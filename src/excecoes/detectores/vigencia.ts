@@ -1,6 +1,6 @@
 import { avaliarVigencia } from '../../vigencia/vigencia';
 import { GRAVIDADE_POR_CODIGO } from '../gravidade';
-import { ExcecaoDetectada, MedicaoDado, MovimentoFaturaDado } from '../tipos';
+import { ContextoMovimento, ExcecaoDetectada } from '../tipos';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -13,11 +13,7 @@ const DESCRICAO_MOTIVO = {
   APOS_CORTE: 'a execução ocorreu após o encerramento antecipado do contrato',
 } as const;
 
-export function detectarForaVigencia(ctx: {
-  movimento: MovimentoFaturaDado;
-  boletim: MedicaoDado | null;
-  janela: Parameters<typeof avaliarVigencia>[0];
-}): ExcecaoDetectada | null {
+export function detectarForaVigencia(ctx: ContextoMovimento): ExcecaoDetectada | null {
   const { movimento, boletim, janela } = ctx;
   if (movimento.tpMovimento !== 'FATURA' || !boletim) return null;
   const avaliacao = avaliarVigencia(janela, boletim.dtExecucaoServico);
@@ -47,13 +43,9 @@ export function detectarForaVigencia(ctx: {
   };
 }
 
-export function detectarResidualForaDoPrazo(ctx: {
-  movimento: MovimentoFaturaDado;
-  boletim: MedicaoDado | null;
-  corte: Date | null;
-  prazoResidualDias: number;
-}): ExcecaoDetectada | null {
-  const { movimento, boletim, corte, prazoResidualDias } = ctx;
+export function detectarResidualForaDoPrazo(ctx: ContextoMovimento): ExcecaoDetectada | null {
+  const { movimento, boletim, corte, regras } = ctx;
+  const prazoResidualDias = regras.prazoResidualDias;
   if (movimento.tpMovimento !== 'FATURA' || !boletim || !corte) return null;
   if (boletim.dtExecucaoServico.getTime() > corte.getTime()) return null;
   const limite = new Date(corte.getTime() + prazoResidualDias * DIA_MS);

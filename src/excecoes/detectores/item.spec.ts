@@ -51,6 +51,8 @@ function ctx(o: {
           },
     precoVigente: o.preco === null ? null : D(o.preco ?? 100),
     regras,
+    janela: { dtInicio: new Date('2024-01-01'), dtFimOriginal: new Date('2030-01-01'), eventos: [] },
+    corte: null,
   };
 }
 

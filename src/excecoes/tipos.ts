@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { RegrasCategoria } from '../dominio/regras-categoria';
+import { avaliarVigencia } from '../vigencia/vigencia';
 
 export type CodigoExcecao = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'E7' | 'E8';
 export type Gravidade = 'ALTA' | 'MEDIA' | 'BAIXA';
@@ -48,4 +49,6 @@ export interface ContextoMovimento {
   boletim: MedicaoDado | null;
   precoVigente: Prisma.Decimal | null;
   regras: RegrasCategoria;
+  janela: Parameters<typeof avaliarVigencia>[0];
+  corte: Date | null;
 }

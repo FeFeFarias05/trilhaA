@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { parseDataOrigem } from '../dominio/data-origem';
+import { RegistroDetectores } from '../excecoes/registro-detectores';
 import { AuditoriaService } from '../excecoes/auditoria.service';
 import { IngestaoService } from '../ingestao/ingestao.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -130,7 +131,7 @@ export async function executarSeed(prisma: PrismaService): Promise<void> {
     });
   }
 
-  const auditoria = new AuditoriaService(prisma, new SaldoService(prisma));
+  const auditoria = new AuditoriaService(prisma, new SaldoService(prisma), new RegistroDetectores());
   for (const c of CONTRATOS) await auditoria.auditar(c.cdContrato);
   logger.log(`Seed concluído: ${CONTRATOS.length} contratos auditados`);
 }

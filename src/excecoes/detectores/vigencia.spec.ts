@@ -1,7 +1,39 @@
 import { Prisma } from '@prisma/client';
 import { EventoVigencia } from '../../vigencia/vigencia';
-import { MedicaoDado, MovimentoFaturaDado } from '../tipos';
-import { detectarForaVigencia, detectarResidualForaDoPrazo } from './vigencia';
+import { resolverRegras } from '../../dominio/regras-categoria';
+import { ContextoMovimento, MedicaoDado, MovimentoFaturaDado } from '../tipos';
+import * as vigencia from './vigencia';
+
+const regrasCom = (prazoResidualDias: number) =>
+  resolverRegras({
+    slaMetaPct: new Prisma.Decimal(98),
+    regraDescontoSla: 'PROPORCIONAL',
+    regraArredondamento: 'MEIO_PARA_CIMA',
+    prazoResidualDias,
+  });
+
+const semJanela = { dtInicio: new Date('2000-01-01'), dtFimOriginal: new Date('2100-01-01'), eventos: [] };
+
+const detectarForaVigencia = (c: {
+  movimento: MovimentoFaturaDado;
+  boletim: MedicaoDado | null;
+  janela: ContextoMovimento['janela'];
+}) => vigencia.detectarForaVigencia({ ...c, precoVigente: null, regras: regrasCom(0), corte: null });
+
+const detectarResidualForaDoPrazo = (c: {
+  movimento: MovimentoFaturaDado;
+  boletim: MedicaoDado | null;
+  corte: Date | null;
+  prazoResidualDias: number;
+}) =>
+  vigencia.detectarResidualForaDoPrazo({
+    movimento: c.movimento,
+    boletim: c.boletim,
+    corte: c.corte,
+    precoVigente: null,
+    regras: regrasCom(c.prazoResidualDias),
+    janela: semJanela,
+  });
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
