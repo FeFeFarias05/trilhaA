@@ -17,6 +17,7 @@ O PDF pede, na trilha A, "extração incremental com Gemini (configurável via .
 - 2026-12-20, conferência da sugestão: "deixa com essa conferência de datas e valores no trecho" — além do trecho existir no documento, cada data e cada valor da sugestão precisam aparecer escritos no próprio trecho citado (aceitando "20/03/2026", "20.03.2026" e "20 de março de 2026"; valores como "R$ 1.234,56"). Se não aparecerem, a sugestão é descartada como na decisão anterior. Conferência determinística, sem IA. Um segundo modelo revisor fica como evolução no DECISIONS.md.
 - 2026-12-20, conferência do tipo (após a revisão): "Yes, require it" — o trecho precisa ter uma palavra do tipo sugerido: suspensão "suspens"; prorrogação "prorrog"; encerramento antecipado "encerr" ou "rescis"; aditivo "acresc"/"acrésc". Sem a palavra, a sugestão é descartada como `TIPO_FORA_DO_TRECHO`.
 - 2026-12-20, decisão travada no banco (após a revisão): "Yes, add a trigger" — depois que a sugestão sai de `SUGERIDO`, um trigger no Postgres recusa qualquer mudança em `status`, `decidido_por`, `dt_decisao`, `motivo_rejeicao` e `comentario_decisao`, como a trilha append-only das exceções.
+- 2026-12-20, reabrir sugestão: "faz o reabrir, que é a melhor forma para o sistema, não tem problema ter mais código" — igual às exceções: o AUDITOR da regional reabre uma sugestão aprovada ou rejeitada com justificativa de 10 a 500 caracteres; ela volta para `SUGERIDO`; reabrir uma aprovada refaz a auditoria do contrato. Cada decisão e reabertura é uma linha nova em `decisao_sugestao`, só de inserção. Substitui a proposta "decisão final, sem reabrir".
 - 2026-12-20, falha definitiva: "A opção A" — depois de 3 tentativas o documento fica com status de falha e parado; a aba "Sugestões da IA" mostra quantos documentos falharam e um botão "Tentar de novo" para o AUDITOR da regional. Texto sem informação útil não é falha: o documento fica extraído, com nenhum evento sugerido. Se o texto mudar na origem, o documento volta a ser pendente.
 
 ## O quê
@@ -42,8 +43,9 @@ O PDF pede, na trilha A, "extração incremental com Gemini (configurável via .
 
 ### Decisão humana
 
-- `GET /sugestoes` (AUDITOR da regional e GESTOR): sugestões com status `SUGERIDO`, com contrato, regional, tipo, datas, valor, trecho, arquivo e origem da extração.
-- `POST /sugestoes/:id/decisao` (só AUDITOR da regional): `{ acao: APROVAR | REJEITAR, motivo?, comentario? }`. Rejeitar exige motivo (`DATA_ERRADA`, `TIPO_ERRADO`, `NAO_E_EVENTO`, `TRECHO_NAO_SUSTENTA`, `OUTRO`); comentário opcional até 500 caracteres. Grava quem decidiu e quando. Aprovar refaz a auditoria do contrato na mesma chamada. Sugestão já decidida responde 409; de outra regional, 404.
+- `GET /sugestoes?situacao=PENDENTE|DECIDIDA` (AUDITOR da regional e GESTOR; padrão `PENDENTE`): sugestões com status `SUGERIDO` ou já aprovadas/rejeitadas, com contrato, regional, tipo, datas, valor, trecho, arquivo e origem da extração.
+- `POST /sugestoes/:id/decisao` (só AUDITOR da regional): `{ acao: APROVAR | REJEITAR | REABRIR, motivo?, comentario? }`. Reabrir só vale para aprovada ou rejeitada, exige comentário de 10 a 500 caracteres e não aceita motivo. Rejeitar exige motivo (`DATA_ERRADA`, `TIPO_ERRADO`, `NAO_E_EVENTO`, `TRECHO_NAO_SUSTENTA`, `OUTRO`); comentário opcional até 500 caracteres. Grava quem decidiu e quando. Aprovar refaz a auditoria do contrato na mesma chamada. Ação que não vale para o status atual responde 409; de outra regional, 404.
+- `GET /sugestoes/:id/decisoes` (AUDITOR da regional e GESTOR): histórico de decisões e reaberturas, do mais antigo ao mais novo.
 - `GET /extracao/falhas` (AUDITOR da regional e GESTOR): documentos com `FALHOU`, com contrato, arquivo, tentativas e código do erro.
 - `POST /extracao/documentos/:idAnexo/tentar-de-novo` (só AUDITOR da regional): `FALHOU` volta a `PENDENTE` com tentativas zeradas; outro status responde 409.
 
@@ -83,7 +85,7 @@ O PDF pede, na trilha A, "extração incremental com Gemini (configurável via .
 ## Propostas da IA, não validadas
 
 - Descartar sugestão que repete um evento que o contrato já tem. Sem isso, o mock e o Gemini sugeririam de novo o aditivo de R$ 20.000,00 que já vem estruturado da origem, e aprová-lo contaria o valor duas vezes no teto.
-- Decisão sobre sugestão é final: não há reabrir (diferente das exceções). Errou, o documento pode ser extraído de novo se o texto mudar.
+- ~~Decisão sobre sugestão é final: não há reabrir.~~ Substituída pela decisão de 2026-12-20 (reabrir).
 - A ingestão roda a cada subida da API (ela é idempotente). Para ver a extração incremental: inserir um termo em `tb_anexos_ged` e reiniciar a `a-api`. O `POST /ingestao` chamado pelo Cloud Scheduler fica como está no ARCHITECTURE.md.
 - O processador procura pendentes a cada 10 s e logo depois de cada ingestão.
 - O texto enviado ao Gemini é mascarado como na minuta; o trecho guardado é o mascarado.

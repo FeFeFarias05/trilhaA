@@ -29,6 +29,7 @@ describe('extração de eventos e sugestões com o seed', () => {
     await prisma.saldoContrato.deleteMany();
     await prisma.medicao.deleteMany();
     await prisma.precoLpu.deleteMany();
+    await prisma.decisaoSugestao.deleteMany();
     await prisma.eventoContratual.deleteMany();
     await prisma.extracaoDocumento.deleteMany();
     await prisma.clausula.deleteMany();
@@ -358,5 +359,44 @@ describe('extração de eventos e sugestões com o seed', () => {
     await expect(
       prisma.eventoContratual.update({ where: { id: rejeitada.id }, data: { decididoPor: 'outra pessoa' } }),
     ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
+  });
+
+  it('reabrir a suspensão aprovada do C-006 tira o E2, volta para a lista e guarda o histórico', async () => {
+    const s = await sugestaoDo('C-006');
+    expect(s.status).toBe('APROVADO');
+    await expect(sugestoes.decidir(s.id, { acao: 'REABRIR', comentario: 'curta' }, 'u3', 'Nordeste')).rejects.toThrow(
+      'reabrir exige justificativa',
+    );
+    await expect(
+      sugestoes.decidir(
+        s.id,
+        { acao: 'REABRIR', motivo: 'OUTRO', comentario: 'aprovei o termo errado' },
+        'u3',
+        'Nordeste',
+      ),
+    ).rejects.toThrow('motivo só é aceito ao rejeitar');
+    await expect(
+      sugestoes.decidir(s.id, { acao: 'REABRIR', comentario: '  aprovei o termo errado  ' }, 'u3', 'Nordeste'),
+    ).resolves.toMatchObject({ status: 'SUGERIDO', decididoPor: null, dtDecisao: null });
+    expect(await prisma.excecao.count({ where: { cdContrato: 'C-006', codigo: 'E2', obsoleta: false } })).toBe(0);
+    expect((await sugestoes.listar('Nordeste')).map((x) => x.id)).toContain(s.id);
+    expect((await sugestoes.listar('Nordeste', 'DECIDIDA')).map((x) => x.id)).not.toContain(s.id);
+    await expect(
+      sugestoes.decidir(s.id, { acao: 'REABRIR', comentario: 'de novo, sem decisão' }, 'u3', 'Nordeste'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect((await sugestoes.historico(s.id, 'Nordeste')).map((d) => [d.acao, d.decisor, d.comentario])).toEqual([
+      ['APROVAR', 'u2', null],
+      ['REABRIR', 'u3', 'aprovei o termo errado'],
+    ]);
+    await expect(sugestoes.historico(s.id, 'Sul')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('reabrir uma rejeitada não refaz a auditoria; o histórico do seed registra a aprovação antiga', async () => {
+    const rejeitada = await prisma.eventoContratual.findFirstOrThrow({ where: { idAnexo: 'GED-C-001-T1' } });
+    const espiao = jest.spyOn(auditoria, 'auditar');
+    await sugestoes.decidir(rejeitada.id, { acao: 'REABRIR', comentario: 'o motivo estava errado' }, 'u1', 'Sul');
+    expect(espiao).not.toHaveBeenCalled();
+    const c007 = await sugestaoDo('C-007');
+    expect((await sugestoes.historico(c007.id)).map((d) => [d.acao, d.decisor])).toEqual([['APROVAR', 'seed']]);
   });
 });

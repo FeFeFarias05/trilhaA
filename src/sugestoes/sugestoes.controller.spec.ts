@@ -15,6 +15,7 @@ describe('SugestoesController HTTP', () => {
   const listar = jest.fn().mockResolvedValue([]);
   const decidir = jest.fn().mockResolvedValue({ id: 3, status: 'APROVADO' });
   const falhas = jest.fn().mockResolvedValue([]);
+  const historico = jest.fn().mockResolvedValue([]);
   const tentarDeNovo = jest.fn().mockResolvedValue({ idAnexo: 'GED-1', status: 'PENDENTE' });
   let app: INestApplication;
   let base: string;
@@ -25,7 +26,7 @@ describe('SugestoesController HTTP', () => {
       imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }), AuthModule],
       controllers: [SugestoesController],
       providers: [
-        { provide: SugestoesService, useValue: { listar, decidir } },
+        { provide: SugestoesService, useValue: { listar, decidir, historico } },
         { provide: ExtracaoService, useValue: { falhas, tentarDeNovo } },
       ],
     }).compile();
@@ -46,16 +47,29 @@ describe('SugestoesController HTTP', () => {
 
   it('listas: auditor com a regional, gestor sem filtro, sem token 401', async () => {
     expect((await chamar('/sugestoes', token('AUDITOR', 'Sul'))).status).toBe(200);
-    expect(listar).toHaveBeenLastCalledWith('Sul');
+    expect(listar).toHaveBeenLastCalledWith('Sul', undefined);
     expect((await chamar('/extracao/falhas', token('GESTOR'))).status).toBe(200);
     expect(falhas).toHaveBeenLastCalledWith(undefined);
     expect((await chamar('/sugestoes')).status).toBe(401);
+    expect((await chamar('/sugestoes?situacao=DECIDIDA', token('GESTOR'))).status).toBe(200);
+    expect(listar).toHaveBeenLastCalledWith(undefined, 'DECIDIDA');
+    expect((await chamar('/sugestoes?situacao=TODAS', token('GESTOR'))).status).toBe(400);
+    expect((await chamar('/sugestoes/3/decisoes', token('AUDITOR', 'Sul'))).status).toBe(200);
+    expect(historico).toHaveBeenLastCalledWith(3, 'Sul');
   });
 
   it('decisão: auditor decide, gestor 403, corpo inválido 400', async () => {
     expect((await chamar('/sugestoes/3/decisao', token('AUDITOR', 'Sul'), { acao: 'APROVAR' })).status).toBe(201);
     expect(decidir).toHaveBeenLastCalledWith(3, { acao: 'APROVAR' }, 'u', 'Sul');
     expect((await chamar('/sugestoes/3/decisao', token('GESTOR'), { acao: 'APROVAR' })).status).toBe(403);
+    expect(
+      (
+        await chamar('/sugestoes/3/decisao', token('AUDITOR', 'Sul'), {
+          acao: 'REABRIR',
+          comentario: 'justificativa ok',
+        })
+      ).status,
+    ).toBe(201);
     expect((await chamar('/sugestoes/3/decisao', token('AUDITOR', 'Sul'), { acao: 'APAGAR' })).status).toBe(400);
     expect(
       (await chamar('/sugestoes/3/decisao', token('AUDITOR', 'Sul'), { acao: 'REJEITAR', motivo: 'X' })).status,

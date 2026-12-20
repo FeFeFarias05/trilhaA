@@ -194,20 +194,22 @@ Os documentos do GED viram sugestões de eventos (suspensão, prorrogação, enc
 
 | Rota | Quem | Efeito |
 |------|------|--------|
-| `GET /sugestoes` | AUDITOR da regional, GESTOR | Sugestões com status `SUGERIDO`, com trecho, arquivo e origem |
-| `POST /sugestoes/:id/decisao` | AUDITOR da regional | `{ acao: APROVAR }` aprova e refaz a auditoria do contrato; `{ acao: REJEITAR, motivo, comentario? }` rejeita |
+| `GET /sugestoes?situacao=PENDENTE\|DECIDIDA` | AUDITOR da regional, GESTOR | Sugestões esperando decisão (padrão) ou já aprovadas/rejeitadas, com trecho, arquivo e origem |
+| `GET /sugestoes/:id/decisoes` | AUDITOR da regional, GESTOR | Histórico de decisões e reaberturas |
+| `POST /sugestoes/:id/decisao` | AUDITOR da regional | `{ acao: APROVAR }` aprova e refaz a auditoria do contrato; `{ acao: REJEITAR, motivo, comentario? }` rejeita; `{ acao: REABRIR, comentario }` (10 a 500 caracteres) volta para `SUGERIDO` e, se estava aprovada, refaz a auditoria |
 | `GET /extracao/falhas` | AUDITOR da regional, GESTOR | Documentos com `FALHOU`, tentativas e código do erro |
 | `POST /extracao/documentos/:idAnexo/tentar-de-novo` | AUDITOR da regional | `FALHOU` volta a `PENDENTE` |
 
 | Situação | Resposta |
 |----------|----------|
 | Rejeitar sem motivo, ou aprovar com motivo | 400 |
-| Sugestão já decidida | 409 |
+| Ação que não vale para o status atual (decidir duas vezes, reabrir o que não foi decidido) | 409 |
+| Reabrir sem justificativa de 10 a 500 caracteres | 400 |
 | Sugestão ou documento de outra regional | 404 |
 | GESTOR tentando decidir | 403 |
 | Tentar de novo em documento que não falhou | 409 |
 
-Motivos de rejeição: `DATA_ERRADA`, `TIPO_ERRADO`, `NAO_E_EVENTO`, `TRECHO_NAO_SUSTENTA`, `OUTRO`. A decisão sobre uma sugestão é final. O log guarda só o id do documento e o código do erro, nunca o texto.
+Motivos de rejeição: `DATA_ERRADA`, `TIPO_ERRADO`, `NAO_E_EVENTO`, `TRECHO_NAO_SUSTENTA`, `OUTRO`. Cada decisão e reabertura vira uma linha em `decisao_sugestao`, que a API só pode inserir; um trigger no banco impede mudar uma decisão já tomada por outro caminho que não seja reabrir. O log guarda só o id do documento e o código do erro, nunca o texto.
 
 ## Hooks do git
 

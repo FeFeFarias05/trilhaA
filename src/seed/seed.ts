@@ -125,10 +125,19 @@ async function extrairComMock(prisma: PrismaService): Promise<void> {
 async function aprovarDecisoesAntigas(prisma: PrismaService): Promise<void> {
   for (const c of CONTRATOS) {
     if (c.eventoIa?.status !== 'APROVADO') continue;
-    await prisma.eventoContratual.updateMany({
+    const pendentes = await prisma.eventoContratual.findMany({
       where: { cdContrato: c.cdContrato, origem: 'IA', tipo: c.eventoIa.tipo, status: 'SUGERIDO' },
-      data: { status: 'APROVADO', decididoPor: 'seed', dtDecisao: new Date() },
+      select: { id: true },
     });
+    for (const { id } of pendentes) {
+      await prisma.$transaction([
+        prisma.eventoContratual.update({
+          where: { id },
+          data: { status: 'APROVADO', decididoPor: 'seed', dtDecisao: new Date() },
+        }),
+        prisma.decisaoSugestao.create({ data: { idEvento: id, decisor: 'seed', decisao: 'APROVAR' } }),
+      ]);
+    }
   }
 }
 

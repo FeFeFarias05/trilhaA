@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { Papeis, Usuario } from '../auth/decorators';
 import { escopoDaRegional } from '../auth/escopo-da-regional';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { ExtracaoService } from '../extracao/extracao.service';
-import { DecidirSugestaoDto } from './decidir-sugestao.dto';
+import { DecidirSugestaoDto, ListarSugestoesDto } from './decidir-sugestao.dto';
 import { SugestoesService } from './sugestoes.service';
 import { IdAnexoParamDto } from './id-anexo-param.dto';
 
@@ -16,8 +16,14 @@ export class SugestoesController {
 
   @Get('sugestoes')
   @Papeis('AUDITOR', 'GESTOR')
-  listar(@Usuario() usuario: UsuarioAutenticado) {
-    return this.sugestoes.listar(escopoDaRegional(usuario));
+  listar(@Query() { situacao }: ListarSugestoesDto, @Usuario() usuario: UsuarioAutenticado) {
+    return this.sugestoes.listar(escopoDaRegional(usuario), situacao);
+  }
+
+  @Get('sugestoes/:id/decisoes')
+  @Papeis('AUDITOR', 'GESTOR')
+  historico(@Param('id', ParseIntPipe) id: number, @Usuario() usuario: UsuarioAutenticado) {
+    return this.sugestoes.historico(id, escopoDaRegional(usuario));
   }
 
   @Post('sugestoes/:id/decisao')

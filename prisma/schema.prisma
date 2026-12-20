@@ -215,6 +215,8 @@ model EventoContratual {
   contrato          Contrato                @relation(fields: [cdContrato], references: [cdContrato])
   documento         DocumentoGed?           @relation(fields: [idAnexo], references: [idAnexo])
 
+  decisoes DecisaoSugestao[]
+
   @@map("evento_contratual")
   @@schema("auditoria")
 }
@@ -341,6 +343,21 @@ model DecisaoExcecao {
   excecao    Excecao         @relation(fields: [idExcecao], references: [id], onUpdate: Restrict)
 
   @@map("decisao_excecao")
+  @@schema("auditoria")
+}
+
+model DecisaoSugestao {
+  id         Int                     @id @default(autoincrement())
+  idEvento   Int                     @map("id_evento")
+  decisor    String
+  decisao    DecisaoAuditor
+  motivo     MotivoRejeicaoSugestao?
+  comentario String?
+  dtDecisao  DateTime                @default(now()) @map("dt_decisao")
+  evento     EventoContratual        @relation(fields: [idEvento], references: [id], onUpdate: Restrict)
+
+  @@index([idEvento])
+  @@map("decisao_sugestao")
   @@schema("auditoria")
 }
 

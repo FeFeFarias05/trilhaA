@@ -18,6 +18,7 @@ describe('SaldoService', () => {
     await prisma.saldoContrato.deleteMany();
     await prisma.medicao.deleteMany();
     await prisma.precoLpu.deleteMany();
+    await prisma.decisaoSugestao.deleteMany();
     await prisma.eventoContratual.deleteMany();
     await prisma.extracaoDocumento.deleteMany();
     await prisma.clausula.deleteMany();
