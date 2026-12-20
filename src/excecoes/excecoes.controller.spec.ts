@@ -7,7 +7,8 @@ import { ExcecoesController } from './excecoes.controller';
 describe('ExcecoesController', () => {
   const auditar = jest.fn();
   const listar = jest.fn();
-  const controller = new ExcecoesController({ auditar, listar } as unknown as AuditoriaService);
+  const listarPendencias = jest.fn();
+  const controller = new ExcecoesController({ auditar, listar, listarPendencias } as unknown as AuditoriaService);
 
   beforeEach(() => jest.resetAllMocks());
 
@@ -70,6 +71,21 @@ describe('ExcecoesController', () => {
     expect(listar).toHaveBeenCalledWith({ cdContrato: 'C1', cdRegional: 'SUL' });
   });
 
+  it('repassa os filtros e formata a listagem de pendências', async () => {
+    const linha = {
+      id: 1,
+      cdContrato: 'C1',
+      idMovimento: 7,
+      motivo: 'SEM_PRECO_VIGENTE',
+      movimento: { nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1' },
+    };
+    listarPendencias.mockResolvedValue([linha]);
+    await expect(controller.listarPendencias({ cdContrato: 'C1' })).resolves.toEqual([
+      { id: 1, cdContrato: 'C1', idMovimento: 7, nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1', motivo: 'SEM_PRECO_VIGENTE' },
+    ]);
+    expect(listarPendencias).toHaveBeenCalledWith({ cdContrato: 'C1' });
+  });
+
   describe('HTTP', () => {
     let app: INestApplication;
     let base: string;
@@ -78,7 +94,7 @@ describe('ExcecoesController', () => {
       listar.mockResolvedValue([]);
       const modulo = await Test.createTestingModule({
         controllers: [ExcecoesController],
-        providers: [{ provide: AuditoriaService, useValue: { auditar, listar } }],
+        providers: [{ provide: AuditoriaService, useValue: { auditar, listar, listarPendencias } }],
       }).compile();
       app = modulo.createNestApplication();
       app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
@@ -113,6 +129,19 @@ describe('ExcecoesController', () => {
       const resposta = await fetch(`${base}/auditoria/C-001`, { method: 'POST' });
       expect(resposta.status).toBe(200);
       expect(auditar).toHaveBeenCalledWith('C-001');
+    });
+
+    it('GET /pendencias rejeita parâmetro desconhecido e filtros inválidos', async () => {
+      expect((await fetch(`${base}/pendencias?foo=1`)).status).toBe(400);
+      expect((await fetch(`${base}/pendencias?cdRegional=a%20b`)).status).toBe(400);
+      expect((await fetch(`${base}/pendencias?cdContrato=${'x'.repeat(31)}`)).status).toBe(400);
+    });
+
+    it('GET /pendencias com filtros válidos repassa e responde 200', async () => {
+      listarPendencias.mockResolvedValue([]);
+      const resposta = await fetch(`${base}/pendencias?cdContrato=C-001&cdRegional=Sul`);
+      expect(resposta.status).toBe(200);
+      expect(listarPendencias).toHaveBeenCalledWith({ cdContrato: 'C-001', cdRegional: 'Sul' });
     });
 
     it('GET /excecoes com filtro válido responde 200', async () => {

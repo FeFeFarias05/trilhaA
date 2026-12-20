@@ -3,12 +3,13 @@ import { SaldoService } from '../saldo/saldo.service';
 import { AuditoriaService } from '../excecoes/auditoria.service';
 import { executarSeed } from './seed';
 
-describe('Seed dos 12 contratos', () => {
+describe('Seed dos 13 contratos', () => {
   const prisma = new PrismaService();
   const auditoria = new AuditoriaService(prisma, new SaldoService(prisma));
 
   const limpar = async (): Promise<void> => {
     await prisma.decisaoExcecao.deleteMany();
+    await prisma.pendencia.deleteMany();
     await prisma.excecao.deleteMany();
     await prisma.lancamentoSaldo.deleteMany();
     await prisma.movimentoFatura.deleteMany();
@@ -55,6 +56,7 @@ describe('Seed dos 12 contratos', () => {
       prisma.eventoContratual.count(),
       prisma.excecao.count(),
       prisma.lancamentoSaldo.count(),
+      prisma.pendencia.count(),
     ]);
 
   beforeAll(async () => {
@@ -67,8 +69,8 @@ describe('Seed dos 12 contratos', () => {
     await prisma.$disconnect();
   });
 
-  it('cria 12 contratos e cerca de 50 linhas de fatura', async () => {
-    expect(await prisma.contrato.count()).toBe(12);
+  it('cria 13 contratos e cerca de 50 linhas de fatura', async () => {
+    expect(await prisma.contrato.count()).toBe(13);
     const faturas = await prisma.tbFaturasSap.count();
     expect(faturas).toBeGreaterThanOrEqual(45);
     expect(faturas).toBeLessThanOrEqual(55);
@@ -164,6 +166,14 @@ describe('Seed dos 12 contratos', () => {
     expect(saldo.tetoTotal.toFixed(2)).toBe('140000.00');
     expect(saldo.consumido.toFixed(2)).toBe('130000.00');
     expect(await prisma.eventoContratual.count({ where: { cdContrato: 'C-012', origem: 'IA' } })).toBe(0);
+  });
+
+  it('C-013: sem exceção e uma pendência por falta de preço vigente', async () => {
+    expect(await rotulos('C-013')).toEqual([]);
+    const pendencias = await auditoria.listarPendencias({ cdContrato: 'C-013' });
+    expect(pendencias.map((p) => [p.movimento.nrDocMiro, p.motivo])).toEqual([['MIRO-C013-01', 'SEM_PRECO_VIGENTE']]);
+    expect(await prisma.excecao.count()).toBe(12);
+    expect(await prisma.pendencia.count()).toBe(1);
   });
 
   it('eventos de IA de C-006, C-007 e C-008 citam o anexo e o trecho literal', async () => {

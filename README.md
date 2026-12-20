@@ -36,11 +36,18 @@ Datas de 2026, regionais Sul, Nordeste e Sudeste. Detalhes em `specs/001-regras-
 - C-010 (LIMP, Nordeste): fatura sem boletim gera E5; 120 m² faturados para 100 m² medidos gera E7.
 - C-011 (ELET, Nordeste): estornos; documentos 5002 e 5003 geram E6, 5001 não.
 - C-012 (LIMP, Sudeste): aditivo de R$ 20.000 evita o E3; texto jurídico sem informação útil não gera evento.
+- C-013 (LIMP, Sul): serviço de 05/01 com preço da LPU só a partir de 01/02; sem exceção e uma pendência SEM_PRECO_VIGENTE.
 
 Listar as exceções, ordenadas por gravidade (ALTA, MEDIA, BAIXA):
 
 ```bash
 curl localhost:3001/excecoes
+```
+
+Listar as pendências (movimentos sem preço vigente, gravados na auditoria e que não geram exceção), ordenadas por contrato e movimento; aceita os mesmos filtros `cdContrato` e `cdRegional`:
+
+```bash
+curl localhost:3001/pendencias
 ```
 
 Reauditar um contrato:

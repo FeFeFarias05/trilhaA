@@ -43,4 +43,18 @@ export class ExcecoesController {
       memoriaCalculo: e.memoriaCalculo,
     }));
   }
+
+  @Get('pendencias')
+  async listarPendencias(@Query() filtros: ListarExcecoesDto) {
+    const linhas = await this.auditoria.listarPendencias(filtros);
+    return linhas.map((p) => ({
+      id: p.id,
+      cdContrato: p.cdContrato,
+      idMovimento: p.idMovimento,
+      nrDocMiro: p.movimento.nrDocMiro,
+      linha: p.movimento.linha,
+      idBoletimRef: p.movimento.idBoletimRef,
+      motivo: p.motivo,
+    }));
+  }
 }

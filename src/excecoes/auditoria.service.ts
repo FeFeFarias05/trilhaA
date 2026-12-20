@@ -82,11 +82,15 @@ export class AuditoriaService {
       ...detectarEstornoInconsistente(movimentos),
     );
 
-    await this.persistir(cdContrato, excecoes);
+    await this.persistir(cdContrato, excecoes, pendencias);
     return { excecoes, pendencias };
   }
 
-  private persistir(cdContrato: string, excecoes: ExcecaoDetectada[]): Promise<void> {
+  private persistir(
+    cdContrato: string,
+    excecoes: ExcecaoDetectada[],
+    pendencias: ResultadoAuditoria['pendencias'],
+  ): Promise<void> {
     const detectadas = new Map(excecoes.map((e) => [chave(e.idMovimento, e.codigo), e]));
     return this.prisma.$transaction(
       async (tx) => {
@@ -117,6 +121,13 @@ export class AuditoriaService {
             await tx.excecao.updateMany({ where: { id: atual.id, status: 'ABERTA' }, data: campos });
           }
         }
+
+        const ids = pendencias.map((p) => p.idMovimento);
+        await tx.pendencia.deleteMany({ where: { cdContrato, idMovimento: { notIn: ids } } });
+        await tx.pendencia.createMany({
+          data: pendencias.map((p) => ({ cdContrato, idMovimento: p.idMovimento, motivo: p.motivo })),
+          skipDuplicates: true,
+        });
       },
       { timeout: 30000, maxWait: 10000 },
     );
@@ -129,6 +140,18 @@ export class AuditoriaService {
         ...(filtros.cdRegional && { contrato: { cdRegional: filtros.cdRegional } }),
       },
       orderBy: [{ gravidade: 'asc' }, { idMovimento: 'asc' }, { codigo: 'asc' }],
+      take: 500,
+    });
+  }
+
+  listarPendencias(filtros: ListarExcecoesDto) {
+    return this.prisma.pendencia.findMany({
+      where: {
+        ...(filtros.cdContrato && { cdContrato: filtros.cdContrato }),
+        ...(filtros.cdRegional && { contrato: { cdRegional: filtros.cdRegional } }),
+      },
+      include: { movimento: true },
+      orderBy: [{ cdContrato: 'asc' }, { idMovimento: 'asc' }],
       take: 500,
     });
   }
