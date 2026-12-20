@@ -1,11 +1,12 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { SaldoService } from '../saldo/saldo.service';
+import { RegistroDetectores } from '../excecoes/registro-detectores';
 import { AuditoriaService } from '../excecoes/auditoria.service';
 import { executarSeed } from './seed';
 
 describe('Seed dos 13 contratos', () => {
   const prisma = new PrismaService();
-  const auditoria = new AuditoriaService(prisma, new SaldoService(prisma));
+  const auditoria = new AuditoriaService(prisma, new SaldoService(prisma), new RegistroDetectores());
 
   const limpar = async (): Promise<void> => {
     await prisma.decisaoExcecao.deleteMany();

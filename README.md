@@ -75,6 +75,16 @@ Atenção:
 - Troque `POSTGRES_PASSWORD` no `.env` antes de compartilhar a máquina ou a porta.
 - A api escuta somente em localhost (`127.0.0.1:3001`) até a spec de autenticação.
 
+## Detectores por categoria
+
+Os 8 detectores comuns (E1 a E8) rodam para todo contrato. Para uma categoria ter um detector extra, implemente `DetectorMovimento` (`tipo: 'MOVIMENTO'`, recebe `ContextoMovimento` e devolve uma exceção ou `null`) ou `DetectorContrato` (`tipo: 'CONTRATO'`, recebe `ContextoContrato` e devolve uma lista) e registre-o em `RegistroDetectores`, injetável a partir do `ExcecoesModule`:
+
+```ts
+registro.registrar('LIMPEZA', meuDetector);
+```
+
+`auditar` executa os comuns primeiro e, depois, os extras da categoria do contrato. O código da exceção devolvida precisa ser um `CodigoExcecao` existente (a gravidade vem de `GRAVIDADE_POR_CODIGO`).
+
 ## Hooks do git
 
 ```bash

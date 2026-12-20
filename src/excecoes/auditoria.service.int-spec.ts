@@ -1,13 +1,15 @@
 import { NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaldoService } from '../saldo/saldo.service';
+import { RegistroDetectores } from './registro-detectores';
 import { AuditoriaService } from './auditoria.service';
 
 const utc = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
 
 describe('AuditoriaService', () => {
   const prisma = new PrismaService();
-  const servico = new AuditoriaService(prisma, new SaldoService(prisma));
+  const registro = new RegistroDetectores();
+  const servico = new AuditoriaService(prisma, new SaldoService(prisma), registro);
 
   const limpar = async (): Promise<void> => {
     await prisma.decisaoExcecao.deleteMany();
@@ -297,5 +299,50 @@ describe('AuditoriaService', () => {
     const todas = await servico.listar({});
     expect(todas.map((e) => e.gravidade)).toEqual(['ALTA', 'ALTA', 'MEDIA', 'MEDIA', 'BAIXA']);
     expect(await servico.listar({ cdContrato: 'C2' })).toHaveLength(1);
+  });
+
+  it('executa o detector extra registrado só para a categoria do contrato', async () => {
+    registro.registrar('ESPECIAL', {
+      tipo: 'MOVIMENTO',
+      detectar: (ctx) => ({
+        codigo: 'E5',
+        gravidade: 'ALTA',
+        idMovimento: ctx.movimento.id,
+        sentido: null,
+        valorCobrado: null,
+        valorDevido: null,
+        diferenca: null,
+        memoria: { regra: 'extra', entradas: {}, passos: [], resultado: 'extra' },
+      }),
+    });
+    await prisma.categoria.create({ data: { cdCategoria: 'ESPECIAL', nmCategoria: 'Especial' } });
+    await prisma.contrato.create({
+      data: {
+        cdContrato: 'C2',
+        cdCategoria: 'ESPECIAL',
+        cdRegional: 'SUL',
+        dtInicio: utc('2024-01-01'),
+        dtFimOriginal: utc('2024-12-31'),
+        vlTetoInicial: 100000,
+      },
+    });
+    await prisma.movimentoFatura.create({
+      data: {
+        nrDocMiro: 'D9',
+        linha: 1,
+        cdContrato: 'C2',
+        idBoletimRef: null,
+        tpMovimento: 'FATURA',
+        dtEmissaoNf: utc('2024-04-01'),
+        qtdFaturada: 1,
+        vlUnitarioCobrado: 1,
+        vlTotalMovimento: 1,
+      },
+    });
+    await fatura('D1', 'B1', 10);
+    const especial = await servico.auditar('C2');
+    const comum = await servico.auditar('C1');
+    expect(especial.excecoes.map((e) => e.memoria.regra)).toContain('extra');
+    expect(comum.excecoes.map((e) => e.memoria.regra)).not.toContain('extra');
   });
 });
