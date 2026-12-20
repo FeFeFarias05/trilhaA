@@ -38,6 +38,10 @@ describe('clausulaDoAlerta', () => {
     expect(clausulaDoAlerta({ ...base, codigo: 'E1', precoVigente: null }).semClausula).toBe(SEM_CLAUSULA_ENCONTRADA);
   });
 
+  it('devolve só tipo, texto e arquivo', () => {
+    expect(clausulaDoAlerta({ ...base, codigo: 'E4' }).clausula).toEqual({ tipo: 'SLA', texto: 'sla', nmArquivo: arquivo });
+  });
+
   it.each([
     ['E3', 'teto'],
     ['E4', 'sla'],

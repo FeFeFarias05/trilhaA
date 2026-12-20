@@ -32,8 +32,14 @@ export const SEM_CLAUSULA_ENCONTRADA = 'cláusula não encontrada';
 const achou = (c: ClausulaMostrada | undefined | null): ResultadoClausula =>
   c ? { clausula: c, semClausula: null } : { clausula: null, semClausula: SEM_CLAUSULA_ENCONTRADA };
 
-const doContrato = (clausulas: ClausulaFonte[], tipo: ClausulaFonte['tipo'], nrAditivo: string | null = null) =>
-  clausulas.find((c) => c.tipo === tipo && c.nrAditivo === nrAditivo);
+function doContrato(
+  clausulas: ClausulaFonte[],
+  tipo: ClausulaFonte['tipo'],
+  nrAditivo: string | null = null,
+): ClausulaMostrada | undefined {
+  const achada = clausulas.find((c) => c.tipo === tipo && c.nrAditivo === nrAditivo);
+  return achada && { tipo: achada.tipo, texto: achada.texto, nmArquivo: achada.nmArquivo };
+}
 
 function encerramentoDoCorte(eventos: EventoFonte[]): ClausulaMostrada | undefined {
   const aprovados = eventos.filter((e) => e.tipo === 'ENCERRAMENTO_ANTECIPADO' && e.status === 'APROVADO' && e.dtFim);
