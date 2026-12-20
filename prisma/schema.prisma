@@ -84,6 +84,17 @@ enum MotivoPendencia {
 enum DecisaoAuditor {
   APROVAR
   REJEITAR
+  REABRIR
+
+  @@schema("auditoria")
+}
+
+enum MotivoRejeicao {
+  PRECO_NEGOCIADO_FORA_DA_LPU
+  MEDICAO_CORRIGIDA_EM_CAMPO
+  ADITIVO_NAO_REGISTRADO
+  ERRO_DE_CADASTRO_NA_ORIGEM
+  OUTRO
 
   @@schema("auditoria")
 }
@@ -243,6 +254,7 @@ model Excecao {
   valorDevido    Decimal?         @map("valor_devido") @db.Decimal(18, 4)
   diferenca      Decimal?         @db.Decimal(18, 4)
   status         StatusExcecao    @default(ABERTA)
+  obsoleta       Boolean          @default(false)
   memoriaCalculo Json             @map("memoria_calculo")
   contrato       Contrato         @relation(fields: [cdContrato], references: [cdContrato])
   movimento      MovimentoFatura  @relation(fields: [idMovimento], references: [id])
@@ -267,13 +279,14 @@ model Pendencia {
 }
 
 model DecisaoExcecao {
-  id        Int            @id @default(autoincrement())
-  idExcecao Int            @map("id_excecao")
-  decisor   String
-  decisao   DecisaoAuditor
-  motivo    String
-  dtDecisao DateTime       @default(now()) @map("dt_decisao")
-  excecao   Excecao        @relation(fields: [idExcecao], references: [id])
+  id         Int             @id @default(autoincrement())
+  idExcecao  Int             @map("id_excecao")
+  decisor    String
+  decisao    DecisaoAuditor
+  motivo     MotivoRejeicao?
+  comentario String?
+  dtDecisao  DateTime        @default(now()) @map("dt_decisao")
+  excecao    Excecao         @relation(fields: [idExcecao], references: [id])
 
   @@map("decisao_excecao")
   @@schema("auditoria")

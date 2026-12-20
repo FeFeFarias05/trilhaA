@@ -135,6 +135,34 @@ registro.registrar('LIMPEZA', meuDetector);
 
 `auditar` executa os comuns primeiro e, depois, os extras da categoria do contrato. O código da exceção devolvida precisa ser um `CodigoExcecao` existente (a gravidade vem de `GRAVIDADE_POR_CODIGO`).
 
+## Decisão humana
+
+Só o AUDITOR decide, e só exceções da própria regional. O GESTOR lê o histórico.
+
+```http
+POST /excecoes/:id/decisoes
+{ "acao": "REJEITAR", "statusEsperado": "ABERTA", "motivo": "ADITIVO_NAO_REGISTRADO", "comentario": "aditivo 3 assinado em março" }
+```
+
+| Ação | De | Para | `motivo` | `comentario` |
+|------|----|------|----------|--------------|
+| `APROVAR` | `ABERTA` | `APROVADA` | proibido | opcional, até 500 |
+| `REJEITAR` | `ABERTA` | `REJEITADA` | obrigatório | obrigatório, 10 a 500 |
+| `REABRIR` | `APROVADA` ou `REJEITADA` | `ABERTA` | proibido | obrigatório, 10 a 500 |
+
+Motivos: `PRECO_NEGOCIADO_FORA_DA_LPU`, `MEDICAO_CORRIGIDA_EM_CAMPO`, `ADITIVO_NAO_REGISTRADO`, `ERRO_DE_CADASTRO_NA_ORIGEM`, `OUTRO`.
+
+`GET /excecoes/:id/decisoes` devolve `{ id, cdRegional, status, decisoes }`, da decisão mais antiga para a mais nova. O histórico só cresce: o papel `trilha_app` não tem `UPDATE` nem `DELETE` em `decisao_excecao`. Uma exceção reaberta que deixa de ser detectada numa reauditoria não é apagada; fica com `obsoleta: true` em `GET /excecoes`.
+
+| Código | Quando |
+|--------|--------|
+| 201 | Decisão gravada; devolve `{ id, cdRegional, status, decisao }`. |
+| 400 | Corpo inválido: ação, status ou motivo fora da lista; campo desconhecido; motivo faltando ao rejeitar ou enviado em outra ação; comentário fora do tamanho; id não numérico. |
+| 401 | Sem token ou token inválido. |
+| 403 | GESTOR tentando decidir. |
+| 404 | Exceção inexistente ou de outra regional (a mesma resposta, para não revelar que existe). |
+| 409 | `statusEsperado` diferente do status atual (alguém decidiu antes) ou ação que não vale para o status. Nada é gravado. |
+
 ## Hooks do git
 
 ```bash

@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { AuthModule } from '../auth/auth.module';
 import { assinarToken } from '../auth/token-teste';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { DecisoesService } from '../decisoes/decisoes.service';
 import { AuditoriaService } from './auditoria.service';
 import { ExcecoesController } from './excecoes.controller';
 
@@ -19,7 +20,12 @@ describe('ExcecoesController', () => {
   const auditar = jest.fn();
   const listar = jest.fn();
   const listarPendencias = jest.fn();
-  const controller = new ExcecoesController({ auditar, listar, listarPendencias } as unknown as AuditoriaService);
+  const decidir = jest.fn();
+  const historico = jest.fn();
+  const controller = new ExcecoesController(
+    { auditar, listar, listarPendencias } as unknown as AuditoriaService,
+    { decidir, historico } as unknown as DecisoesService,
+  );
 
   beforeEach(() => jest.resetAllMocks());
 
@@ -95,6 +101,7 @@ describe('ExcecoesController', () => {
         valorDevido: null,
         diferenca: new Prisma.Decimal(2),
         status: 'ABERTA',
+        obsoleta: false,
         memoriaCalculo: {},
         contrato: { cdRegional: 'Sul' },
       },
@@ -113,6 +120,7 @@ describe('ExcecoesController', () => {
       'valorDevido',
       'diferenca',
       'status',
+      'obsoleta',
       'memoriaCalculo',
     ]);
   });
@@ -148,7 +156,10 @@ describe('ExcecoesController', () => {
           AuthModule,
         ],
         controllers: [ExcecoesController],
-        providers: [{ provide: AuditoriaService, useValue: { auditar, listar, listarPendencias } }],
+        providers: [
+          { provide: AuditoriaService, useValue: { auditar, listar, listarPendencias } },
+          { provide: DecisoesService, useValue: { decidir, historico } },
+        ],
       }).compile();
       app = modulo.createNestApplication();
       app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
@@ -239,6 +250,53 @@ describe('ExcecoesController', () => {
         const resposta = await fetch(`${base}/auditoria/C-009`, { method: 'POST', headers: com(gestorToken).headers });
         expect(resposta.status).toBe(403);
         expect(auditar).not.toHaveBeenCalled();
+      });
+
+      describe('decisões', () => {
+        const postar = (jwt: string, caminho: string, corpo: unknown) =>
+          fetch(`${base}${caminho}`, {
+            method: 'POST',
+            headers: { ...com(jwt).headers, 'content-type': 'application/json' },
+            body: JSON.stringify(corpo),
+          });
+        const valido = { acao: 'REJEITAR', statusEsperado: 'ABERTA', motivo: 'OUTRO', comentario: 'comentário suficiente' };
+
+        it('auditor decide na própria regional com o sub do token', async () => {
+          decidir.mockResolvedValue({ id: 7, status: 'REJEITADA' });
+          const resposta = await postar(auditorToken, '/excecoes/7/decisoes', valido);
+          expect(resposta.status).toBe(201);
+          expect(decidir).toHaveBeenCalledWith(7, valido, 'u', 'Sul');
+        });
+
+        it('gestor recebe 403 sem decidir', async () => {
+          expect((await postar(gestorToken, '/excecoes/7/decisoes', valido)).status).toBe(403);
+          expect(decidir).not.toHaveBeenCalled();
+        });
+
+        it.each([
+          ['id não numérico', '/excecoes/abc/decisoes', valido],
+          ['ação desconhecida', '/excecoes/7/decisoes', { ...valido, acao: 'APAGAR' }],
+          ['status desconhecido', '/excecoes/7/decisoes', { ...valido, statusEsperado: 'X' }],
+          ['motivo fora da lista', '/excecoes/7/decisoes', { ...valido, motivo: 'QUALQUER' }],
+          ['campo desconhecido', '/excecoes/7/decisoes', { ...valido, decisor: 'outro' }],
+          ['comentário não texto', '/excecoes/7/decisoes', { ...valido, comentario: 123 }],
+        ])('%s responde 400', async (_nome, caminho, corpo) => {
+          expect((await postar(auditorToken, caminho, corpo)).status).toBe(400);
+          expect(decidir).not.toHaveBeenCalled();
+        });
+
+        it('histórico: auditor com a regional, gestor sem filtro', async () => {
+          historico.mockResolvedValue({ id: 7, decisoes: [] });
+          expect((await fetch(`${base}/excecoes/7/decisoes`, com(auditorToken))).status).toBe(200);
+          expect(historico).toHaveBeenLastCalledWith(7, 'Sul');
+          expect((await fetch(`${base}/excecoes/7/decisoes`, com(gestorToken))).status).toBe(200);
+          expect(historico).toHaveBeenLastCalledWith(7, undefined);
+        });
+
+        it('sem token responde 401', async () => {
+          expect((await fetch(`${base}/excecoes/7/decisoes`)).status).toBe(401);
+          expect((await postar('', '/excecoes/7/decisoes', valido)).status).toBe(401);
+        });
       });
 
       it('rotas protegidas respondem 401 sem token', async () => {

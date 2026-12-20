@@ -78,6 +78,13 @@ describe('papel trilha_app', () => {
     await expect(app.categoria.delete({ where: { cdCategoria: 'TESTE-PAPEL' } })).resolves.toMatchObject({ nmCategoria: 'Teste 2' });
   });
 
+  it('insere em decisao_excecao mas não altera nem apaga', async () => {
+    await expect(app.$queryRaw`SELECT count(*) FROM auditoria.decisao_excecao`).resolves.toBeDefined();
+    await expect(app.$executeRawUnsafe('UPDATE auditoria.decisao_excecao SET comentario = comentario')).rejects.toThrow(NEGADO);
+    await expect(app.$executeRawUnsafe('DELETE FROM auditoria.decisao_excecao')).rejects.toThrow(NEGADO);
+    await expect(app.$executeRawUnsafe('TRUNCATE auditoria.decisao_excecao')).rejects.toThrow(NEGADO);
+  });
+
   it('usa as sequências de auditoria', async () => {
     await expect(app.$queryRaw`SELECT nextval(pg_get_serial_sequence('auditoria.evento_contratual', 'id'))`).resolves.toBeDefined();
   });
