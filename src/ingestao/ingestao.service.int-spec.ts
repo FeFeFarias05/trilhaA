@@ -154,6 +154,22 @@ describe('IngestaoService', () => {
     expect(await prisma.contrato.count()).toBe(0);
   });
 
+  it.each(['XYZ', 'toString'])('rejeita tp_movimento %s citando a linha da origem', async (tp) => {
+    await contratoOrigem();
+    await prisma.tbFaturasSap.create({
+      data: {
+        nrDocMiro: 'M9',
+        cdContrato: 'C1',
+        tpMovimento: tp,
+        dtEmissaoNf: '10/02/2024',
+        qtdFaturada: 1,
+        vlUnitarioCobrado: 1,
+        vlTotalMovimento: 1,
+      },
+    });
+    await expect(servico.ingerir()).rejects.toThrow(`tb_faturas_sap M9/1: tp_movimento desconhecido: ${tp}`);
+  });
+
   it('é idempotente e preserva eventos de IA', async () => {
     await contratoOrigem({ vlAditivo1: 20000, dtProrrogacaoFim: '30/06/2025' });
     await prisma.tbItensLpuOrigem.create({

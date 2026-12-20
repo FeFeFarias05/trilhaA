@@ -25,7 +25,7 @@ export class SaldoService {
 
         const contrato = await tx.contrato.findUnique({ where: { cdContrato } });
         if (!contrato) {
-          throw new NotFoundException(`Contrato ${cdContrato} não encontrado`);
+          throw new NotFoundException('contrato não encontrado');
         }
         const movimentos = await tx.movimentoFatura.findMany({ where: { cdContrato } });
         const aditivos = await tx.eventoContratual.aggregate({
@@ -33,7 +33,7 @@ export class SaldoService {
           _sum: { valor: true },
         });
 
-        const tetoTotal = contrato.vlTetoInicial.plus(aditivos._sum.valor ?? 0);
+        const tetoTotal = contrato.vlTetoInicial.plus(aditivos._sum.valor ?? new Prisma.Decimal(0));
         const lancamentos = calcularLancamentos(movimentos);
         const consumido = lancamentos.at(-1)?.saldoApos ?? new Prisma.Decimal(0);
 
@@ -48,7 +48,7 @@ export class SaldoService {
 
         return { tetoTotal, consumido, lancamentos };
       },
-      { timeout: 30000 },
+      { timeout: 30000, maxWait: 10000 },
     );
   }
 }

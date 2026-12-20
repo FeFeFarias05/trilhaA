@@ -3,6 +3,8 @@ import { Prisma, TipoMovimento } from '@prisma/client';
 import { parseDataOrigem } from '../dominio/data-origem';
 import { PrismaService } from '../prisma/prisma.service';
 
+const TIPOS_MOVIMENTO: string[] = Object.values(TipoMovimento);
+
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
 
 const data = (texto: string, tabela: string, chave: string): Date => {
@@ -142,7 +144,7 @@ export class IngestaoService {
     for (const f of origem) {
       const linha = (contagem.get(f.nrDocMiro) ?? 0) + 1;
       contagem.set(f.nrDocMiro, linha);
-      if (!(f.tpMovimento in TipoMovimento)) {
+      if (!TIPOS_MOVIMENTO.includes(f.tpMovimento as TipoMovimento)) {
         throw new Error(`tb_faturas_sap ${f.nrDocMiro}/${linha}: tp_movimento desconhecido: ${f.tpMovimento}`);
       }
       const campos = {

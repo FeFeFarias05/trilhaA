@@ -13,15 +13,13 @@ import {
 } from './detectores/item';
 import { detectarEstornoInconsistente, detectarEstouroSaldo } from './detectores/saldo';
 import { detectarForaVigencia, detectarResidualForaDoPrazo } from './detectores/vigencia';
-import { ContextoMovimento, ExcecaoDetectada, Gravidade } from './tipos';
+import { ContextoMovimento, ExcecaoDetectada } from './tipos';
 import { ListarExcecoesDto } from './dto/listar-excecoes.dto';
 
 export interface ResultadoAuditoria {
   excecoes: ExcecaoDetectada[];
   pendencias: { idMovimento: number; motivo: 'SEM_PRECO_VIGENTE' }[];
 }
-
-const ORDEM_GRAVIDADE: Record<Gravidade, number> = { ALTA: 0, MEDIA: 1, BAIXA: 2 };
 
 const chave = (idMovimento: number, codigo: string): string => `${idMovimento}:${codigo}`;
 
@@ -38,7 +36,7 @@ export class AuditoriaService {
       include: { categoria: true },
     });
     if (!contrato) {
-      throw new NotFoundException(`Contrato ${cdContrato} não encontrado`);
+      throw new NotFoundException('contrato não encontrado');
     }
     const regras = resolverRegras(contrato.categoria);
     const [eventos, precos, medicoes, movimentos] = await Promise.all([
@@ -92,13 +90,14 @@ export class AuditoriaService {
     const detectadas = new Map(excecoes.map((e) => [chave(e.idMovimento, e.codigo), e]));
     return this.prisma.$transaction(
       async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${cdContrato}))`;
         const existentes = await tx.excecao.findMany({ where: { cdContrato } });
         const porChave = new Map(existentes.map((e) => [chave(e.idMovimento, e.codigo), e]));
 
         const obsoletas = existentes
           .filter((e) => e.status === 'ABERTA' && !detectadas.has(chave(e.idMovimento, e.codigo)))
           .map((e) => e.id);
-        await tx.excecao.deleteMany({ where: { id: { in: obsoletas } } });
+        await tx.excecao.deleteMany({ where: { id: { in: obsoletas }, status: 'ABERTA' } });
 
         for (const [k, d] of detectadas) {
           const campos = {
@@ -115,7 +114,7 @@ export class AuditoriaService {
               data: { cdContrato, idMovimento: d.idMovimento, codigo: d.codigo, ...campos },
             });
           } else if (atual.status === 'ABERTA') {
-            await tx.excecao.update({ where: { id: atual.id }, data: campos });
+            await tx.excecao.updateMany({ where: { id: atual.id, status: 'ABERTA' }, data: campos });
           }
         }
       },
@@ -124,15 +123,13 @@ export class AuditoriaService {
   }
 
   async listar(filtros: ListarExcecoesDto) {
-    const linhas = await this.prisma.excecao.findMany({
+    return this.prisma.excecao.findMany({
       where: {
         ...(filtros.cdContrato && { cdContrato: filtros.cdContrato }),
         ...(filtros.cdRegional && { contrato: { cdRegional: filtros.cdRegional } }),
       },
+      orderBy: [{ gravidade: 'asc' }, { idMovimento: 'asc' }, { codigo: 'asc' }],
+      take: 500,
     });
-    return linhas.sort(
-      (a, b) =>
-        ORDEM_GRAVIDADE[a.gravidade] - ORDEM_GRAVIDADE[b.gravidade] || a.idMovimento - b.idMovimento,
-    );
   }
 }

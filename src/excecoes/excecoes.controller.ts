@@ -1,6 +1,7 @@
 import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditoriaService } from './auditoria.service';
+import { ContratoParamDto } from './dto/contrato-param.dto';
 import { ListarExcecoesDto } from './dto/listar-excecoes.dto';
 
 const dinheiro = (v: Prisma.Decimal | null): string | null =>
@@ -12,7 +13,7 @@ export class ExcecoesController {
 
   @Post('auditoria/:cdContrato')
   @HttpCode(200)
-  async auditar(@Param('cdContrato') cdContrato: string) {
+  async auditar(@Param() { cdContrato }: ContratoParamDto) {
     const { excecoes, pendencias } = await this.auditoria.auditar(cdContrato);
     return {
       excecoes: excecoes.map((e) => ({
