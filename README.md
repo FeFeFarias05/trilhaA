@@ -64,13 +64,13 @@ Datas de 2026, regionais Sul, Nordeste e Sudeste. Detalhes em `specs/001-regras-
 - C-012 (LIMP, Sudeste): aditivo de R$ 20.000 evita o E3; texto jurídico sem informação útil não gera evento.
 - C-013 (LIMP, Sul): serviço de 05/01 com preço da LPU só a partir de 01/02; sem exceção e uma pendência SEM_PRECO_VIGENTE.
 
-Listar as exceções, ordenadas por gravidade (ALTA, MEDIA, BAIXA):
+Listar as exceções, ordenadas por gravidade (ALTA, MEDIA, BAIXA). Cada item traz `cdRegional`, a regional do contrato:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" localhost:3001/excecoes
 ```
 
-Listar as pendências (movimentos sem preço vigente, gravados na auditoria e que não geram exceção), ordenadas por contrato e movimento; aceita os mesmos filtros `cdContrato` e `cdRegional`:
+Listar as pendências (movimentos sem preço vigente, gravados na auditoria e que não geram exceção), ordenadas por contrato e movimento; aceita os mesmos filtros `cdContrato` e `cdRegional`. Cada item traz `cdRegional`, a regional do contrato:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" localhost:3001/pendencias

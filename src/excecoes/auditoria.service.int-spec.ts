@@ -197,6 +197,7 @@ describe('AuditoriaService', () => {
     const todas = await servico.listarPendencias({});
     expect(todas.map((p) => p.idMovimento)).toEqual([m3.id, m2.id].sort((a, b) => a - b));
     expect(todas[0]).toMatchObject({ cdContrato: 'C1', motivo: 'SEM_PRECO_VIGENTE', movimento: { linha: 1 } });
+    expect(todas.every((p) => p.contrato.cdRegional === 'SUL')).toBe(true);
     expect(await servico.listarPendencias({ cdContrato: 'C1' })).toHaveLength(2);
     expect(await servico.listarPendencias({ cdContrato: 'ZZ' })).toEqual([]);
     expect(await servico.listarPendencias({ cdRegional: 'SUL' })).toHaveLength(2);
@@ -301,10 +302,13 @@ describe('AuditoriaService', () => {
       [m1.id, 'E1'],
       [m2.id, 'E1'],
     ]);
+    expect(sul.every((e) => e.contrato.cdRegional === 'SUL')).toBe(true);
     const norte = await servico.listar({ cdRegional: 'NORTE' });
     expect(norte.map((e) => [e.idMovimento, e.codigo])).toEqual([[m3.id, 'E5']]);
     const todas = await servico.listar({});
     expect(todas.map((e) => e.gravidade)).toEqual(['ALTA', 'ALTA', 'MEDIA', 'MEDIA', 'BAIXA']);
+    expect(norte[0].contrato.cdRegional).toBe('NORTE');
+    expect(todas.map((e) => e.contrato.cdRegional).sort()).toEqual(['NORTE', 'SUL', 'SUL', 'SUL', 'SUL']);
     expect(await servico.listar({ cdContrato: 'C2' })).toHaveLength(1);
   });
 
