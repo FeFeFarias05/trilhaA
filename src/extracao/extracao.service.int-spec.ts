@@ -390,7 +390,9 @@ describe('extração de eventos e sugestões com o seed', () => {
     await expect(
       sugestoes.decidir(s.id, { acao: 'REABRIR', comentario: 'de novo, sem decisão' }, 'u3', 'Nordeste'),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect((await sugestoes.historico(s.id, 'Nordeste')).map((d) => [d.acao, d.decisor, d.comentario])).toEqual([
+    expect(
+      (await sugestoes.historico(s.id, 'Nordeste')).decisoes.map((d) => [d.acao, d.decisor, d.comentario]),
+    ).toEqual([
       ['APROVAR', 'u2', null],
       ['REABRIR', 'u3', 'aprovei o termo errado'],
     ]);
@@ -403,7 +405,14 @@ describe('extração de eventos e sugestões com o seed', () => {
     await sugestoes.decidir(rejeitada.id, { acao: 'REABRIR', comentario: 'o motivo estava errado' }, 'u1', 'Sul');
     expect(espiao).not.toHaveBeenCalled();
     const c007 = await sugestaoDo('C-007');
-    expect((await sugestoes.historico(c007.id)).map((d) => [d.acao, d.decisor])).toEqual([['APROVAR', 'seed']]);
+    expect(await sugestoes.historico(c007.id)).toMatchObject({
+      id: c007.id,
+      cdRegional: 'Sudeste',
+      status: 'APROVADO',
+    });
+    expect((await sugestoes.historico(c007.id)).decisoes.map((d) => [d.acao, d.decisor])).toEqual([
+      ['APROVAR', 'seed'],
+    ]);
   });
 
   it('texto alterado torna obsoletas as sugestões pendentes do documento; a nova entra mesmo sendo igual', async () => {
@@ -417,7 +426,7 @@ describe('extração de eventos e sugestões com o seed', () => {
     });
     await new IngestaoService(prisma).ingerir();
     expect((await prisma.eventoContratual.findUniqueOrThrow({ where: { id: antiga.id } })).status).toBe('OBSOLETO');
-    expect((await sugestoes.historico(antiga.id)).map((h) => [h.acao, h.decisor, h.comentario])).toEqual([
+    expect((await sugestoes.historico(antiga.id)).decisoes.map((h) => [h.acao, h.decisor, h.comentario])).toEqual([
       ['OBSOLETAR', 'sistema', 'o texto do documento mudou'],
     ]);
     expect((await sugestoes.listar('Nordeste')).map((x) => x.id)).not.toContain(antiga.id);

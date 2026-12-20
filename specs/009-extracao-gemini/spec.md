@@ -51,7 +51,7 @@ O PDF pede, na trilha A, "extração incremental com Gemini (configurável via .
 
 - `GET /sugestoes?situacao=PENDENTE|DECIDIDA` (AUDITOR da regional e GESTOR; padrão `PENDENTE`): sugestões com status `SUGERIDO` ou já aprovadas/rejeitadas, com contrato, regional, tipo, datas, valor, trecho, arquivo e origem da extração.
 - `POST /sugestoes/:id/decisao` (só AUDITOR da regional): `{ acao: APROVAR | REJEITAR | REABRIR, motivo?, comentario? }`. Reabrir só vale para aprovada ou rejeitada, exige comentário de 10 a 500 caracteres e não aceita motivo. Rejeitar exige motivo (`DATA_ERRADA`, `TIPO_ERRADO`, `NAO_E_EVENTO`, `TRECHO_NAO_SUSTENTA`, `OUTRO`); comentário opcional até 500 caracteres. Grava quem decidiu e quando. Aprovar refaz a auditoria do contrato na mesma chamada. Ação que não vale para o status atual responde 409; de outra regional, 404.
-- `GET /sugestoes/:id/decisoes` (AUDITOR da regional e GESTOR): histórico de decisões e reaberturas, do mais antigo ao mais novo.
+- `GET /sugestoes/:id/decisoes` (AUDITOR da regional e GESTOR): `{ id, cdRegional, status, decisoes }`, com as decisões e reaberturas do mais antigo ao mais novo; a regional vai junto para o BFF conferir (decisão de 2026-12-20, segunda revisão: "A returns the regional").
 - `GET /extracao/falhas` (AUDITOR da regional e GESTOR): documentos com `FALHOU`, com contrato, arquivo, tentativas e código do erro.
 - `POST /extracao/documentos/:idAnexo/tentar-de-novo` (só AUDITOR da regional): `FALHOU` volta a `PENDENTE` com tentativas zeradas; outro status responde 409.
 

@@ -79,14 +79,23 @@ export class SugestoesService {
 
   async historico(id: number, regional?: string) {
     await this.localizar(id, regional);
+    const sugestao = await this.prisma.eventoContratual.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, contrato: { select: { cdRegional: true } } },
+    });
     const decisoes = await this.prisma.decisaoSugestao.findMany({ where: { idEvento: id }, orderBy: { id: 'asc' } });
-    return decisoes.map(({ decisao, motivo, comentario, decisor, dtDecisao }) => ({
-      acao: decisao,
-      motivo,
-      comentario,
-      decisor,
-      dtDecisao,
-    }));
+    return {
+      id,
+      cdRegional: sugestao.contrato.cdRegional,
+      status: sugestao.status,
+      decisoes: decisoes.map(({ decisao, motivo, comentario, decisor, dtDecisao }) => ({
+        acao: decisao,
+        motivo,
+        comentario,
+        decisor,
+        dtDecisao,
+      })),
+    };
   }
 
   async decidir(id: number, pedido: DecidirSugestaoDto, decisor: string, regional?: string) {
