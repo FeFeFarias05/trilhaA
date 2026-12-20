@@ -280,6 +280,9 @@ describe('ExcecoesController', () => {
           ['motivo fora da lista', '/excecoes/7/decisoes', { ...valido, motivo: 'QUALQUER' }],
           ['campo desconhecido', '/excecoes/7/decisoes', { ...valido, decisor: 'outro' }],
           ['comentário não texto', '/excecoes/7/decisoes', { ...valido, comentario: 123 }],
+          ['sem ação', '/excecoes/7/decisoes', { statusEsperado: 'ABERTA' }],
+          ['sem status esperado', '/excecoes/7/decisoes', { acao: 'APROVAR' }],
+          ['comentário acima de 500', '/excecoes/7/decisoes', { ...valido, comentario: 'x'.repeat(501) }],
         ])('%s responde 400', async (_nome, caminho, corpo) => {
           expect((await postar(auditorToken, caminho, corpo)).status).toBe(400);
           expect(decidir).not.toHaveBeenCalled();

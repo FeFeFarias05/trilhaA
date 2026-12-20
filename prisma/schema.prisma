@@ -286,7 +286,7 @@ model DecisaoExcecao {
   motivo     MotivoRejeicao?
   comentario String?
   dtDecisao  DateTime        @default(now()) @map("dt_decisao")
-  excecao    Excecao         @relation(fields: [idExcecao], references: [id])
+  excecao    Excecao         @relation(fields: [idExcecao], references: [id], onUpdate: Restrict)
 
   @@map("decisao_excecao")
   @@schema("auditoria")

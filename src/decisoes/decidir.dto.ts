@@ -1,5 +1,6 @@
 import { DecisaoAuditor, MotivoRejeicao, StatusExcecao } from '@prisma/client';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { COMENTARIO_MAX } from './transicao';
 
 export class DecidirDto {
   @IsEnum(DecisaoAuditor)
@@ -14,5 +15,6 @@ export class DecidirDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(COMENTARIO_MAX)
   comentario?: string;
 }

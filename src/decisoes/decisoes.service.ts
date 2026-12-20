@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { erroDeFormato, PedidoDecisao, proximoStatus } from './transicao';
 
 const MAIOR_ID = 2147483647;
+const TEMPO_MAXIMO_MS = 35000;
 
 const naoEncontrada = () => new NotFoundException('exceção não encontrada');
 
@@ -31,7 +32,10 @@ export class DecisoesService {
         where: { id, status: pedido.statusEsperado },
         data: { status },
       });
-      if (count === 0) throw new ConflictException('a exceção mudou desde a última leitura');
+      if (count === 0) {
+        if (!(await tx.excecao.findUnique({ where: { id }, select: { id: true } }))) throw naoEncontrada();
+        throw new ConflictException('a exceção mudou desde a última leitura');
+      }
       const decisao = await tx.decisaoExcecao.create({
         data: {
           idExcecao: id,
@@ -42,7 +46,7 @@ export class DecisoesService {
         },
       });
       return { id, cdRegional: excecao.contrato.cdRegional, status, decisao: decisaoPublica(decisao) };
-    });
+    }, { timeout: TEMPO_MAXIMO_MS, maxWait: 10000 });
   }
 
   async historico(id: number, regional?: string) {

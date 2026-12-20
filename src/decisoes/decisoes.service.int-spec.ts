@@ -114,7 +114,22 @@ describe('DecisoesService', () => {
     await expect(servico.decidir(id, { acao: 'REJEITAR', statusEsperado: 'ABERTA', comentario: JUSTIFICATIVA }, 'u', 'SUL')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+    for (const pedido of [
+      { acao: 'APROVAR', statusEsperado: 'ABERTA', motivo: 'OUTRO' },
+      { acao: 'REJEITAR', statusEsperado: 'ABERTA', motivo: 'OUTRO', comentario: 'x'.repeat(501) },
+      { acao: 'REABRIR', statusEsperado: 'APROVADA', comentario: 'curto' },
+    ] as const) {
+      await expect(servico.decidir(id, pedido, 'u', 'SUL')).rejects.toBeInstanceOf(BadRequestException);
+    }
     expect(await prisma.decisaoExcecao.count()).toBe(0);
+  });
+
+  it('limites exatos do comentário são aceitos', async () => {
+    const id = await e1();
+    await servico.decidir(id, { acao: 'REJEITAR', statusEsperado: 'ABERTA', motivo: 'OUTRO', comentario: 'x'.repeat(10) }, 'u', 'SUL');
+    await expect(
+      servico.decidir(id, { acao: 'REABRIR', statusEsperado: 'REJEITADA', comentario: 'x'.repeat(500) }, 'u', 'SUL'),
+    ).resolves.toMatchObject({ status: 'ABERTA' });
   });
 
   it('outra regional ou id inexistente responde 404', async () => {
