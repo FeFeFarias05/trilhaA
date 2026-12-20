@@ -64,9 +64,21 @@ export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<voi
       descartes: {},
     };
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${d.cdContrato}))`;
-    await tx.eventoContratual.updateMany({
+    const pendentes = await tx.eventoContratual.findMany({
       where: { idAnexo: d.idAnexo, origem: 'IA', status: 'SUGERIDO' },
+      select: { id: true },
+    });
+    await tx.eventoContratual.updateMany({
+      where: { id: { in: pendentes.map((p) => p.id) } },
       data: { status: 'OBSOLETO' },
+    });
+    await tx.decisaoSugestao.createMany({
+      data: pendentes.map((p) => ({
+        idEvento: p.id,
+        decisor: 'sistema',
+        decisao: 'OBSOLETAR' as const,
+        comentario: 'o texto do documento mudou',
+      })),
     });
     await tx.extracaoDocumento.upsert({
       where: { idAnexo: d.idAnexo },

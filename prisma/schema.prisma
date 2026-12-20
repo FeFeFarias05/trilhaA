@@ -24,6 +24,15 @@ enum OrigemEvento {
   @@schema("auditoria")
 }
 
+enum AcaoSugestao {
+  APROVAR
+  REJEITAR
+  REABRIR
+  OBSOLETAR
+
+  @@schema("auditoria")
+}
+
 enum StatusEvento {
   SUGERIDO
   APROVADO
@@ -351,7 +360,7 @@ model DecisaoSugestao {
   id         Int                     @id @default(autoincrement())
   idEvento   Int                     @map("id_evento")
   decisor    String
-  decisao    DecisaoAuditor
+  decisao    AcaoSugestao
   motivo     MotivoRejeicaoSugestao?
   comentario String?
   dtDecisao  DateTime                @default(now()) @map("dt_decisao")

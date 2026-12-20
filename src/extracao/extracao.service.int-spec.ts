@@ -417,6 +417,9 @@ describe('extração de eventos e sugestões com o seed', () => {
     });
     await new IngestaoService(prisma).ingerir();
     expect((await prisma.eventoContratual.findUniqueOrThrow({ where: { id: antiga.id } })).status).toBe('OBSOLETO');
+    expect((await sugestoes.historico(antiga.id)).map((h) => [h.acao, h.decisor, h.comentario])).toEqual([
+      ['OBSOLETAR', 'sistema', 'o texto do documento mudou'],
+    ]);
     expect((await sugestoes.listar('Nordeste')).map((x) => x.id)).not.toContain(antiga.id);
     await mock.processarPendentes();
     const atuais = await prisma.eventoContratual.findMany({ where: { idAnexo: 'GED-C-010-T1', status: 'SUGERIDO' } });
