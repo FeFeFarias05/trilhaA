@@ -45,6 +45,7 @@ export class ExcecoesController {
     return linhas.map((e) => ({
       id: e.id,
       cdContrato: e.cdContrato,
+      cdRegional: e.contrato.cdRegional,
       idMovimento: e.idMovimento,
       codigo: e.codigo,
       gravidade: e.gravidade,
@@ -64,6 +65,7 @@ export class ExcecoesController {
     return linhas.map((p) => ({
       id: p.id,
       cdContrato: p.cdContrato,
+      cdRegional: p.contrato.cdRegional,
       idMovimento: p.idMovimento,
       nrDocMiro: p.movimento.nrDocMiro,
       linha: p.movimento.linha,

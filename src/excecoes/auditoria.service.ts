@@ -121,6 +121,7 @@ export class AuditoriaService {
         ...(filtros.cdContrato && { cdContrato: filtros.cdContrato }),
         ...(filtros.cdRegional && { contrato: { cdRegional: filtros.cdRegional } }),
       },
+      include: { contrato: { select: { cdRegional: true } } },
       orderBy: [{ gravidade: 'asc' }, { idMovimento: 'asc' }, { codigo: 'asc' }],
       take: 500,
     });
@@ -132,7 +133,7 @@ export class AuditoriaService {
         ...(filtros.cdContrato && { cdContrato: filtros.cdContrato }),
         ...(filtros.cdRegional && { contrato: { cdRegional: filtros.cdRegional } }),
       },
-      include: { movimento: true },
+      include: { movimento: true, contrato: { select: { cdRegional: true } } },
       orderBy: [{ cdContrato: 'asc' }, { idMovimento: 'asc' }],
       take: 500,
     });

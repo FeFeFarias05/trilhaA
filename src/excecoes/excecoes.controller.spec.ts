@@ -82,6 +82,41 @@ describe('ExcecoesController', () => {
     expect(listar).toHaveBeenCalledWith({ cdContrato: 'C1', cdRegional: 'SUL' });
   });
 
+  it('inclui a regional do contrato em cada exceção listada', async () => {
+    listar.mockResolvedValue([
+      {
+        id: 1,
+        cdContrato: 'C1',
+        idMovimento: 7,
+        codigo: 'E1',
+        gravidade: 'ALTA',
+        sentido: 'A_MAIOR',
+        valorCobrado: new Prisma.Decimal(12),
+        valorDevido: null,
+        diferenca: new Prisma.Decimal(2),
+        status: 'ABERTA',
+        memoriaCalculo: {},
+        contrato: { cdRegional: 'Sul' },
+      },
+    ]);
+    const [item] = await controller.listar({}, gestor);
+    expect(item).toMatchObject({ id: 1, cdContrato: 'C1', cdRegional: 'Sul' });
+    expect(Object.keys(item)).toEqual([
+      'id',
+      'cdContrato',
+      'cdRegional',
+      'idMovimento',
+      'codigo',
+      'gravidade',
+      'sentido',
+      'valorCobrado',
+      'valorDevido',
+      'diferenca',
+      'status',
+      'memoriaCalculo',
+    ]);
+  });
+
   it('repassa os filtros e formata a listagem de pendências', async () => {
     const linha = {
       id: 1,
@@ -89,10 +124,11 @@ describe('ExcecoesController', () => {
       idMovimento: 7,
       motivo: 'SEM_PRECO_VIGENTE',
       movimento: { nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1' },
+      contrato: { cdRegional: 'Sul' },
     };
     listarPendencias.mockResolvedValue([linha]);
     await expect(controller.listarPendencias({ cdContrato: 'C1' }, gestor)).resolves.toEqual([
-      { id: 1, cdContrato: 'C1', idMovimento: 7, nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1', motivo: 'SEM_PRECO_VIGENTE' },
+      { id: 1, cdContrato: 'C1', cdRegional: 'Sul', idMovimento: 7, nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1', motivo: 'SEM_PRECO_VIGENTE' },
     ]);
     expect(listarPendencias).toHaveBeenCalledWith({ cdContrato: 'C1' });
   });
