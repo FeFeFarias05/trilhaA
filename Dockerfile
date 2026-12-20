@@ -20,4 +20,4 @@ RUN npx prisma generate
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3001
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/seed/main && node dist/main"]
+CMD ["sh", "-c", "DATABASE_URL=\"$DATABASE_URL_ADMIN\" npx prisma migrate deploy && node dist/prisma/provisionar-papeis && DATABASE_URL=\"$DATABASE_URL_ADMIN\" node dist/seed/main && exec env -u DATABASE_URL_ADMIN -u APP_DB_PASSWORD -u POSTGRES_PASSWORD node dist/main"]
