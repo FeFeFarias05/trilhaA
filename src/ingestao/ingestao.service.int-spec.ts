@@ -174,6 +174,46 @@ describe('IngestaoService', () => {
     await expect(servico.ingerir()).rejects.toThrow(`tb_faturas_sap M9/1: tp_movimento desconhecido: ${tp}`);
   });
 
+  it('observação jurídica vira documento OBS- na fila; sem observação, nenhum', async () => {
+    await contratoOrigem({ dsObsJuridica: 'Contrato suspenso de 10/03/2024 a 20/03/2024.' });
+    await prisma.tbContratosMestre.create({
+      data: {
+        cdContrato: 'C2',
+        cdCategoria: 'LIMPEZA',
+        cdRegional: 'SUL',
+        dtInicioOrig: '01/01/2024',
+        dtFimOrig: '31/12/2024',
+        vlTetoInicial: 1000,
+      },
+    });
+    await servico.ingerir();
+    const documentos = await prisma.documentoGed.findMany({ where: { tpDocumento: 'OBS_JURIDICA' } });
+    expect(documentos.map((d) => [d.idAnexo, d.nmArquivo, d.conteudoTexto])).toEqual([
+      ['OBS-C1', 'ds_obs_juridica', 'Contrato suspenso de 10/03/2024 a 20/03/2024.'],
+    ]);
+    expect((await prisma.extracaoDocumento.findUniqueOrThrow({ where: { idAnexo: 'OBS-C1' } })).status).toBe(
+      'PENDENTE',
+    );
+    await prisma.tbContratosMestre.update({ where: { cdContrato: 'C1' }, data: { dsObsJuridica: null } });
+    await servico.ingerir();
+    expect((await prisma.documentoGed.findUniqueOrThrow({ where: { idAnexo: 'OBS-C1' } })).conteudoTexto).toBeNull();
+  });
+
+  it('anexo do GED com prefixo OBS- falha citando o id', async () => {
+    await contratoOrigem();
+    await prisma.tbAnexosGed.create({
+      data: {
+        idAnexo: 'OBS-C1',
+        cdContrato: 'C1',
+        tpDocumento: 'TERMO',
+        nmArquivo: 'x.pdf',
+        dtUpload: '01/01/2024',
+        conteudoExtraidoTxt: 'texto',
+      },
+    });
+    await expect(servico.ingerir()).rejects.toThrow('tb_anexos_ged OBS-C1');
+  });
+
   it('é idempotente e preserva eventos de IA', async () => {
     await contratoOrigem({ vlAditivo1: 20000, dtProrrogacaoFim: '30/06/2025' });
     await prisma.tbItensLpuOrigem.create({

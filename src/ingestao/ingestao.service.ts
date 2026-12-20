@@ -79,6 +79,9 @@ export class IngestaoService {
 
   private async documentos(tx: Prisma.TransactionClient): Promise<void> {
     for (const d of await tx.tbAnexosGed.findMany()) {
+      if (d.idAnexo.startsWith('OBS-')) {
+        throw new Error(`tb_anexos_ged ${d.idAnexo}: prefixo OBS- é reservado para ds_obs_juridica`);
+      }
       const campos = {
         cdContrato: d.cdContrato,
         tpDocumento: d.tpDocumento,
@@ -91,6 +94,22 @@ export class IngestaoService {
         create: { idAnexo: d.idAnexo, ...campos },
         update: campos,
       });
+    }
+    for (const c of await tx.tbContratosMestre.findMany()) {
+      const idAnexo = `OBS-${c.cdContrato}`;
+      const texto = c.dsObsJuridica?.trim() ? c.dsObsJuridica : null;
+      if (texto === null) {
+        await tx.documentoGed.updateMany({ where: { idAnexo }, data: { conteudoTexto: null } });
+        continue;
+      }
+      const campos = {
+        cdContrato: c.cdContrato,
+        tpDocumento: 'OBS_JURIDICA',
+        nmArquivo: 'ds_obs_juridica',
+        dtUpload: data(c.dtInicioOrig, 'tb_contratos_mestre', c.cdContrato),
+        conteudoTexto: texto,
+      };
+      await tx.documentoGed.upsert({ where: { idAnexo }, create: { idAnexo, ...campos }, update: campos });
     }
   }
 
