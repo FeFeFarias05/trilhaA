@@ -70,6 +70,34 @@ describe('detectarForaVigencia', () => {
     expect(r?.memoria.entradas.motivo).toBe('SUSPENSO');
   });
 
+  it('gera E2 com motivo ANTES_DO_INICIO', () => {
+    const r = detectarForaVigencia({
+      movimento: movimento('2026-02-01'),
+      boletim: boletim('2025-12-20'),
+      janela: janela(),
+    });
+    expect(r?.memoria.entradas.motivo).toBe('ANTES_DO_INICIO');
+  });
+
+  it('gera E2 com motivo APOS_CORTE', () => {
+    const r = detectarForaVigencia({
+      movimento: movimento('2026-03-10'),
+      boletim: boletim('2026-03-05'),
+      janela: janela([evento('ENCERRAMENTO_ANTECIPADO', null, '2026-02-28')]),
+    });
+    expect(r?.memoria.entradas.motivo).toBe('APOS_CORTE');
+  });
+
+  it('avalia a data de execução e não a de emissão', () => {
+    expect(
+      detectarForaVigencia({
+        movimento: movimento('2026-09-01'),
+        boletim: boletim('2026-02-10'),
+        janela: janela(),
+      }),
+    ).toBeNull();
+  });
+
   it('retorna null quando vigente, sem boletim ou estorno', () => {
     expect(
       detectarForaVigencia({ movimento: movimento('2026-02-02'), boletim: boletim('2026-02-01'), janela: janela() }),
@@ -99,11 +127,16 @@ describe('detectarResidualForaDoPrazo', () => {
     const r = run('2026-08-30', 60);
     expect(r?.codigo).toBe('E8');
     expect(r?.gravidade).toBe('MEDIA');
+    expect(r?.valorCobrado?.toFixed(2)).toBe('1000.00');
     expect(r?.memoria.entradas.corte).toBe('2026-06-30');
     expect(r?.memoria.entradas.prazoResidualDias).toBe('60');
     expect(r?.memoria.entradas.limiteResidual).toBe('2026-08-29');
     expect(r?.memoria.entradas.dtEmissaoNf).toBe('2026-08-30');
     expect(r?.memoria.entradas.dtExecucaoServico).toBe('2026-06-20');
+  });
+
+  it('execução exatamente no dia do corte com emissão tardia ainda gera E8', () => {
+    expect(run('2026-12-15', 90, '2026-06-30')?.codigo).toBe('E8');
   });
 
   it('prazo 90: emissão 10/07 dá null e 15/12 dá E8', () => {

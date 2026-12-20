@@ -63,7 +63,7 @@ export function detectarResidualForaDoPrazo(ctx: {
     gravidade: GRAVIDADE_POR_CODIGO.E8,
     idMovimento: movimento.id,
     sentido: null,
-    valorCobrado: null,
+    valorCobrado: movimento.vlTotalMovimento,
     valorDevido: null,
     diferenca: null,
     memoria: {
