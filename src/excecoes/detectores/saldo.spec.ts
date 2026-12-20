@@ -55,6 +55,20 @@ describe('detectarEstouroSaldo', () => {
     expect(r.map((x) => x.idMovimento)).toEqual([2]);
   });
 
+  it('faturas consecutivas acima do teto são todas marcadas', () => {
+    const c = mov({ id: 3, total: 1000, data: '2025-01-12' });
+    const r = detectarEstouroSaldo(D(120000), [a, b, c], calcularLancamentos([a, b, c]));
+    expect(r.map((x) => x.idMovimento)).toEqual([2, 3]);
+  });
+
+  it('estorno que devolve o saldo abaixo do teto evita E3 na fatura seguinte', () => {
+    const e = mov({ id: 3, tipo: 'ESTORNO', total: 20000, data: '2025-01-11' });
+    const c = mov({ id: 4, total: 5000, data: '2025-01-12' });
+    const todos = [a, b, e, c];
+    const r = detectarEstouroSaldo(D(120000), todos, calcularLancamentos(todos));
+    expect(r.map((x) => x.idMovimento)).toEqual([2]);
+  });
+
   it('fatura sem lançamento é ignorada', () => {
     expect(detectarEstouroSaldo(D(1), [a], [])).toEqual([]);
   });
@@ -94,6 +108,45 @@ describe('detectarEstornoInconsistente', () => {
     expect(r[0].diferenca?.toFixed(2)).toBe('500.00');
     expect(r[0].memoria.entradas.somaFaturas).toBe('1000.00');
     expect(r[0].memoria.entradas.somaEstornos).toBe('1500.00');
+  });
+
+  it('duas faturas e dois estornos somam e todos os estornos são marcados', () => {
+    const r = detectarEstornoInconsistente([
+      mov({ id: 1, doc: '6001', total: 1000 }),
+      mov({ id: 2, doc: '6001', total: 500 }),
+      mov({ id: 3, doc: '6001', tipo: 'ESTORNO', total: 900 }),
+      mov({ id: 4, doc: '6001', tipo: 'ESTORNO', total: 800 }),
+    ]);
+    expect(r.map((x) => x.idMovimento)).toEqual([3, 4]);
+    expect(r[0].diferenca?.toFixed(2)).toBe('200.00');
+    expect(r[0].memoria.entradas.somaFaturas).toBe('1500.00');
+    expect(r[0].memoria.entradas.somaEstornos).toBe('1700.00');
+  });
+
+  it('duas faturas e dois estornos dentro da soma não geram E6', () => {
+    const r = detectarEstornoInconsistente([
+      mov({ id: 1, doc: '6002', total: 1000 }),
+      mov({ id: 2, doc: '6002', total: 500 }),
+      mov({ id: 3, doc: '6002', tipo: 'ESTORNO', total: 900 }),
+      mov({ id: 4, doc: '6002', tipo: 'ESTORNO', total: 600 }),
+    ]);
+    expect(r).toEqual([]);
+  });
+
+  it('estorno igual à fatura não gera E6', () => {
+    const r = detectarEstornoInconsistente([
+      mov({ id: 1, doc: '6003', total: 1000 }),
+      mov({ id: 2, doc: '6003', tipo: 'ESTORNO', total: 1000 }),
+    ]);
+    expect(r).toEqual([]);
+  });
+
+  it('ordena a saída por id entre documentos', () => {
+    const r = detectarEstornoInconsistente([
+      mov({ id: 9, doc: '7002', tipo: 'ESTORNO', total: 10 }),
+      mov({ id: 2, doc: '7001', tipo: 'ESTORNO', total: 10 }),
+    ]);
+    expect(r.map((x) => x.idMovimento)).toEqual([2, 9]);
   });
 
   it('fatura de outro contrato com o mesmo documento não cobre o estorno', () => {

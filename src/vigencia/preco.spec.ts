@@ -27,6 +27,14 @@ describe('precoVigente', () => {
     expect(precoVigente(precos, 'Z', d('2026-02-01'))).toBeNull();
   });
 
+  it('com o mesmo início vale o primeiro do array', () => {
+    const iguais = [
+      { cdItemServico: 'A', dtInicioVigencia: d('2026-03-01'), dtFimVigencia: null, valor: 7 },
+      { cdItemServico: 'A', dtInicioVigencia: d('2026-03-01'), dtFimVigencia: null, valor: 8 },
+    ];
+    expect(precoVigente(iguais, 'A', d('2026-04-01'))?.valor).toBe(7);
+  });
+
   it('em sobreposição vale o de maior início', () => {
     const sobrepostos = [
       { cdItemServico: 'A', dtInicioVigencia: d('2026-01-01'), dtFimVigencia: null, valor: 1 },

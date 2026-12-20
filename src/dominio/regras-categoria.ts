@@ -14,7 +14,8 @@ type Desconto = (base: Prisma.Decimal, slaPct: Prisma.Decimal, meta: Prisma.Deci
 type Arredondamento = (valor: Prisma.Decimal) => Prisma.Decimal;
 
 const descontos: Record<string, Desconto> = {
-  PROPORCIONAL: (base, slaPct, meta) => base.mul(Prisma.Decimal.min(1, slaPct.div(meta))),
+  PROPORCIONAL: (base, slaPct, meta) =>
+    base.mul(Prisma.Decimal.max(0, Prisma.Decimal.min(1, slaPct.div(meta)))),
 };
 
 const arredondamentos: Record<string, Arredondamento> = {
@@ -34,6 +35,9 @@ export function resolverRegras(config: {
   regraArredondamento: string;
   prazoResidualDias: number;
 }): RegrasCategoria {
+  if (!config.slaMetaPct.greaterThan(0)) {
+    throw new Error(`Meta de SLA deve ser maior que zero: ${config.slaMetaPct.toString()}`);
+  }
   const desconto = buscar(descontos, config.regraDescontoSla, 'Regra de desconto de SLA');
   const arredondar = buscar(arredondamentos, config.regraArredondamento, 'Regra de arredondamento');
   return {

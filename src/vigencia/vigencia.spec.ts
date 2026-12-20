@@ -65,6 +65,31 @@ describe('avaliarVigencia', () => {
     expect(avaliarVigencia(j, d('2026-05-15'))).toEqual({ vigente: false, motivo: 'APOS_FIM' });
   });
 
+  it('suspensão dentro da prorrogação dá SUSPENSO e depois dela dá APOS_FIM', () => {
+    const j = janela([
+      evento('PRORROGACAO', null, '2026-06-30'),
+      evento('SUSPENSAO', '2026-05-10', '2026-05-20'),
+      evento('SUSPENSAO', '2026-07-10', '2026-07-20'),
+    ]);
+    expect(avaliarVigencia(j, d('2026-05-15'))).toEqual({ vigente: false, motivo: 'SUSPENSO' });
+    expect(avaliarVigencia(j, d('2026-07-15'))).toEqual({ vigente: false, motivo: 'APOS_FIM' });
+  });
+
+  it('execução após corte e fim dá APOS_CORTE', () => {
+    const j = janela([evento('ENCERRAMENTO_ANTECIPADO', null, '2026-02-28')]);
+    expect(avaliarVigencia(j, d('2026-05-01'))).toEqual({ vigente: false, motivo: 'APOS_CORTE' });
+  });
+
+  it('ANTES_DO_INICIO prevalece sobre suspensão coincidente', () => {
+    const j = janela([evento('SUSPENSAO', '2025-12-01', '2026-01-10')]);
+    expect(avaliarVigencia(j, d('2025-12-15'))).toEqual({ vigente: false, motivo: 'ANTES_DO_INICIO' });
+  });
+
+  it('ignora prorrogação rejeitada', () => {
+    const j = janela([evento('PRORROGACAO', null, '2026-06-30', 'REJEITADO')]);
+    expect(avaliarVigencia(j, d('2026-05-15'))).toEqual({ vigente: false, motivo: 'APOS_FIM' });
+  });
+
   it('corte aprovado permite o próprio dia e bloqueia o seguinte', () => {
     const j = janela([
       evento('PRORROGACAO', null, '2026-12-31'),
