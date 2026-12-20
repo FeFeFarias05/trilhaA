@@ -61,6 +61,13 @@ Testes de integração (exigem o banco no ar: `docker compose up -d db`, com `DA
 npm run test:int
 ```
 
+Atenção:
+
+- `npm run test:int` apaga todas as tabelas do banco para o qual `DATABASE_URL` aponta, inclusive os dados de demonstração do seed. Use um banco separado ou reinicie a api para repopular.
+- `npm run seed` roda `dist/seed/main`, então exige `npm run build` antes.
+- Troque `POSTGRES_PASSWORD` no `.env` antes de compartilhar a máquina ou a porta.
+- A api escuta somente em localhost (`127.0.0.1:3001`) até a spec de autenticação.
+
 ## Hooks do git
 
 ```bash
