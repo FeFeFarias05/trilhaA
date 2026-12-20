@@ -9,30 +9,25 @@ Registro dos principais prompts usados com IA no desenvolvimento e dos ajustes m
 - As regras de trabalho ficam em `CLAUDE.md` (constituição do repositório) e nas skills de `.claude/skills`: `grill-me` (entrevista de casos de uso), `revisor`, `owasp` e `lgpd`.
 - Antes de cada merge em `develop`, dois revisores automáticos (código e segurança/privacidade) leram o diff. A autora decidiu o que corrigir.
 
-## Prompts principais
+## Prompts principais, por tema
 
-As citações são as palavras da autora, com erros de digitação corrigidos.
+Os prompts abaixo foram reescritos de forma resumida. Mostram a intenção de cada pedido, não a frase original.
 
-| Data | Prompt | Resultado |
-|------|--------|-----------|
-| 18/12 | "Eu tenho esse teste técnico para fazer até dia 21. [...] Eu quero fazer com IA, mas todas as decisões quem vai fazer sou eu." | Leitura do PDF e escolha das duas trilhas em repositórios separados, com a B consumindo a A. |
-| 18/12 | "Antes de implementar, setar o repo; quero fazer com SDD, criar agents, skills de LGPD, de revisor, de OWASP." | Constituição, skills e agentes de revisão. |
-| 18/12 | "Nunca commitar com o Claude como coautor. Vamos seguir gitflow, sem comentários no código e os commits com o padrão feat: xxx, fix: xxx." | Regras na constituição e hook `commit-msg` que barra coautoria. |
-| 18/12 | "Será que é interessante ter uma skill grill me para validar todos os user cases?" | Skill `grill-me`: entrevista uma pergunta por vez, com exemplo numérico, antes de aprovar cada spec. |
-| 18/12 | "Primeiro monta o modelo de banco de dados para eu ver e depois o seed." | DER revisado antes do código; seed depois. |
-| 20/12 | "Antes de continuar, será que não seria interessante ter um design pattern?" | Padrão Strategy por categoria de contrato (spec 003). |
-| 20/12 | "Eu quero que não seja por convenção e sim por permissão." | Papel de banco `trilha_app` sem escrita no esquema `origem` (spec 005). |
-| 20/12 | "Tem que mostrar o auditor. [...] Se é por conta da LGPD, não tem como camuflar uma parte?" | Decisão "E-mail completo" com finalidade registrada; dados pessoais fora da memória de cálculo. |
-| 20/12 | "Na minha cabeça, em um sistema real, não pode ter mock." | Em modo real, falha do Gemini vira erro na tela; o mock só existe em `GEMINI_MODE=mock`. |
-| 20/12 | "Teria algum jeito de evitar a alucinação [...] passar por outro modelo antes de enviar para a pessoa?" | Conferência determinística: datas e valores precisam estar escritos no trecho citado. Segundo modelo revisor fica como evolução. |
-| 20/12 | "No final, qual é a melhor opção, tirando a consideração do prazo? [...] em questão de performance, escalabilidade, acessibilidade." | Reabrir sugestão com histórico, igual às exceções (spec 009). |
+- **Organização do projeto.** Montar os dois repositórios com desenvolvimento guiado por especificação (SDD), gitflow, commits padronizados sem coautoria de IA, código sem comentários e skills de revisão para LGPD, OWASP e regras de negócio. Toda decisão fica com a autora.
+- **Validação de regras.** Antes de aprovar cada spec, entrevistar a autora uma pergunta por vez, com exemplos numéricos, para cobrir os casos de borda: reajuste retroativo, suspensão, encerramento com residual, estornos e concorrência.
+- **Modelagem.** Apresentar o modelo de dados visualmente antes do código e separar as tabelas de origem, somente leitura, da camada própria de auditoria.
+- **Extensibilidade.** Avaliar padrões de projeto para isolar regras por categoria de contrato. Resultado: Strategy por categoria.
+- **Governança dos dados de origem.** Garantir que as tabelas de origem não sejam alteradas por permissão do banco, e não por convenção no código.
+- **Privacidade.** Mostrar quem decidiu cada alerta sem expor dados pessoais na memória de cálculo, com a finalidade registrada (LGPD).
+- **IA confiável.** Integrar o Gemini sem mock silencioso em produção, reduzir alucinações com conferências determinísticas sobre o trecho citado e exigir aprovação humana antes de qualquer impacto.
+- **Decisão humana.** Comparar alternativas para corrigir uma decisão já tomada, considerando concorrência, escalabilidade e acessibilidade. Resultado: reabrir com justificativa e histórico só de inserção.
 
 ## Ajustes manuais (onde a autora corrigiu ou mudou a proposta da IA)
 
 | Proposta da IA | Ajuste da autora | Motivo |
 |----------------|------------------|--------|
-| Desconto de SLA proporcional para todos os contratos | Regra só por categoria (Strategy) | "A proporcional é engessada, tem que contar que todos os contratos sempre terão essa estrutura." |
-| Arredondar valores intermediários | Nenhum arredondamento no meio do cálculo; meio para cima só no resultado | "Como a gente trata de dinheiro, não pode ter arredondamento [...] é sempre o valor exato." |
+| Desconto de SLA proporcional para todos os contratos | Regra só por categoria (Strategy) | Uma regra única supõe que todo contrato tem a mesma estrutura. |
+| Arredondar valores intermediários | Nenhum arredondamento no meio do cálculo; meio para cima só no resultado | Valores monetários precisam ser exatos, como em qualquer fatura. |
 | Faturamento residual sem prazo | Limite de 90 dias depois do corte, com gravidade média | Uma nota dois anos depois estaria num contexto diferente da empresa. |
 | Autenticação com Supabase | JWT HS256 emitido pelo BFF, validado também pela trilhaA | Defesa em duas camadas, mesmo custando outra spec. |
 | Token de 8 horas | 2 horas | Menor janela de uso de um token vazado. |
