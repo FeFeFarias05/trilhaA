@@ -7,6 +7,7 @@ describe('Seed interrompido', () => {
 
   const limpar = async (): Promise<void> => {
     await prisma.decisaoExcecao.deleteMany();
+    await prisma.pendencia.deleteMany();
     await prisma.excecao.deleteMany();
     await prisma.lancamentoSaldo.deleteMany();
     await prisma.movimentoFatura.deleteMany();
@@ -56,5 +57,6 @@ describe('Seed interrompido', () => {
     expect(await prisma.tbAnexosGed.count()).toBe(CONTRATOS.filter((c) => c.anexo).length);
     expect(await prisma.eventoContratual.count({ where: { origem: 'IA' } })).toBe(3);
     expect(await prisma.excecao.count()).toBe(12);
+    expect(await prisma.pendencia.count()).toBe(1);
   });
 });

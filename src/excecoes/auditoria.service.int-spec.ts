@@ -11,6 +11,7 @@ describe('AuditoriaService', () => {
 
   const limpar = async (): Promise<void> => {
     await prisma.decisaoExcecao.deleteMany();
+    await prisma.pendencia.deleteMany();
     await prisma.excecao.deleteMany();
     await prisma.lancamentoSaldo.deleteMany();
     await prisma.movimentoFatura.deleteMany();
@@ -129,6 +130,75 @@ describe('AuditoriaService', () => {
     expect(resultado.pendencias).toEqual([{ idMovimento: mov.id, motivo: 'SEM_PRECO_VIGENTE' }]);
     expect(resultado.excecoes.filter((e) => e.idMovimento === mov.id)).toEqual([]);
     expect(await prisma.excecao.count({ where: { idMovimento: mov.id } })).toBe(0);
+  });
+
+  it('grava pendência sem exceção, não duplica, remove com preço e preserva outro contrato', async () => {
+    await prisma.categoria.create({ data: { cdCategoria: 'OUTRA', nmCategoria: 'Outra' } });
+    await prisma.contrato.create({
+      data: {
+        cdContrato: 'C2',
+        cdCategoria: 'OUTRA',
+        cdRegional: 'NORTE',
+        dtInicio: utc('2024-01-01'),
+        dtFimOriginal: utc('2024-12-31'),
+        vlTetoInicial: 100,
+      },
+    });
+    await prisma.medicao.create({
+      data: {
+        idBoletim: 'B9',
+        cdContrato: 'C2',
+        cdItemServico: 'I9',
+        dtExecucaoServico: utc('2024-03-10'),
+        dtAprovacaoCampo: utc('2024-03-11'),
+        qtdMedida: 10,
+        pctSlaAtingido: 100,
+      },
+    });
+    const outro = await prisma.movimentoFatura.create({
+      data: {
+        nrDocMiro: 'D9',
+        linha: 1,
+        cdContrato: 'C2',
+        idBoletimRef: 'B9',
+        tpMovimento: 'FATURA',
+        dtEmissaoNf: utc('2024-04-01'),
+        qtdFaturada: 10,
+        vlUnitarioCobrado: 5,
+        vlTotalMovimento: 50,
+      },
+    });
+    await prisma.pendencia.create({
+      data: { cdContrato: 'C2', idMovimento: outro.id, motivo: 'SEM_PRECO_VIGENTE' },
+    });
+    await medicao('B2', 'I2');
+    const mov = await fatura('D2', 'B2', 5);
+    await servico.auditar('C1');
+    await servico.auditar('C1');
+    const pendencias = () => prisma.pendencia.findMany({ where: { cdContrato: 'C1' } });
+    expect((await pendencias()).map((p) => [p.idMovimento, p.motivo])).toEqual([[mov.id, 'SEM_PRECO_VIGENTE']]);
+    expect(await prisma.excecao.count({ where: { idMovimento: mov.id } })).toBe(0);
+    await prisma.precoLpu.create({
+      data: { idSeq: 2, cdContrato: 'C1', cdItemServico: 'I2', vlUnitario: 5, dtInicioVigencia: utc('2024-01-01') },
+    });
+    await servico.auditar('C1');
+    expect(await pendencias()).toEqual([]);
+    expect(await prisma.pendencia.count({ where: { cdContrato: 'C2' } })).toBe(1);
+  });
+
+  it('lista pendências por contrato e regional na ordem', async () => {
+    await medicao('B2', 'I2');
+    await medicao('B3', 'I3');
+    const m3 = await fatura('D3', 'B3', 5);
+    const m2 = await fatura('D2', 'B2', 5);
+    await servico.auditar('C1');
+    const todas = await servico.listarPendencias({});
+    expect(todas.map((p) => p.idMovimento)).toEqual([m3.id, m2.id].sort((a, b) => a - b));
+    expect(todas[0]).toMatchObject({ cdContrato: 'C1', motivo: 'SEM_PRECO_VIGENTE', movimento: { linha: 1 } });
+    expect(await servico.listarPendencias({ cdContrato: 'C1' })).toHaveLength(2);
+    expect(await servico.listarPendencias({ cdContrato: 'ZZ' })).toEqual([]);
+    expect(await servico.listarPendencias({ cdRegional: 'SUL' })).toHaveLength(2);
+    expect(await servico.listarPendencias({ cdRegional: 'NORTE' })).toEqual([]);
   });
 
   it('contrato desconhecido lança NotFoundException sem ecoar a entrada', async () => {

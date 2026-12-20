@@ -10,6 +10,7 @@ describe('IngestaoService', () => {
 
   const limpar = async (): Promise<void> => {
     await prisma.decisaoExcecao.deleteMany();
+    await prisma.pendencia.deleteMany();
     await prisma.excecao.deleteMany();
     await prisma.lancamentoSaldo.deleteMany();
     await prisma.movimentoFatura.deleteMany();

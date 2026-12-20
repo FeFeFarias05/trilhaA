@@ -75,6 +75,12 @@ enum StatusExcecao {
   @@schema("auditoria")
 }
 
+enum MotivoPendencia {
+  SEM_PRECO_VIGENTE
+
+  @@schema("auditoria")
+}
+
 enum DecisaoAuditor {
   APROVAR
   REJEITAR
@@ -111,6 +117,7 @@ model Contrato {
   saldo         SaldoContrato?
   lancamentos   LancamentoSaldo[]
   excecoes      Excecao[]
+  pendencias    Pendencia[]
 
   @@map("contrato")
   @@schema("auditoria")
@@ -193,6 +200,7 @@ model MovimentoFatura {
   medicao           Medicao?         @relation(fields: [idBoletimRef], references: [idBoletim])
   lancamento        LancamentoSaldo?
   excecoes          Excecao[]
+  pendencias        Pendencia[]
 
   @@unique([nrDocMiro, linha])
   @@map("movimento_fatura")
@@ -242,6 +250,19 @@ model Excecao {
 
   @@unique([idMovimento, codigo])
   @@map("excecao")
+  @@schema("auditoria")
+}
+
+model Pendencia {
+  id          Int             @id @default(autoincrement())
+  cdContrato  String          @map("cd_contrato")
+  idMovimento Int             @map("id_movimento")
+  motivo      MotivoPendencia
+  contrato    Contrato        @relation(fields: [cdContrato], references: [cdContrato])
+  movimento   MovimentoFatura @relation(fields: [idMovimento], references: [id])
+
+  @@unique([idMovimento, motivo])
+  @@map("pendencia")
   @@schema("auditoria")
 }
 

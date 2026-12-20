@@ -24,6 +24,7 @@ Status: lista aprovada em 2026-12-19. Valores inventados, datas de origem em `DD
 | 10 | C-010 | LIMP, Nordeste | Fatura sem boletim; quantidade faturada 120 m² para 100 m² medidos | E5 (baixa) e E7 (alta) |
 | 11 | C-011 | ELET, Nordeste | Doc 5001 (fatura R$ 10.000, estorno R$ 3.000), doc 5002 (só estorno R$ 500), doc 5003 (fatura R$ 1.000, estorno R$ 1.500) | 5001 sem exceção; 5002 e 5003 geram E6; estorno devolve saldo |
 | 12 | C-012 | LIMP, Sudeste | Aditivo financeiro de +R$ 20.000 que evita estouro de saldo; texto jurídico sem informação útil | Sem E3 após o aditivo aprovado; a IA não extrai nada do texto vazio e nenhum evento é criado |
+| 13 | C-013 | LIMP, Sul | Boletim sem preço da LPU vigente na data de execução | Nenhuma exceção; uma pendência SEM_PRECO_VIGENTE |
 
 ## Volume
 

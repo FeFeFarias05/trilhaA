@@ -282,4 +282,14 @@ export const CONTRATOS: ContratoSeed[] = [
       { doc: 'MIRO-C012-04', execucao: '10/05/2026', emissao: '01/06/2026', qtd: '400', unitario: '100' },
     ],
   },
+  {
+    cdContrato: 'C-013',
+    cdCategoria: 'LIMP',
+    cdRegional: 'Sul',
+    ...ANO,
+    teto: TETO_FOLGADO,
+    obs: null,
+    precos: [{ valor: '100', inicio: '01/02/2026' }],
+    movimentos: [{ doc: 'MIRO-C013-01', execucao: '05/01/2026', emissao: '05/02/2026', qtd: '100', unitario: '100' }],
+  },
 ];

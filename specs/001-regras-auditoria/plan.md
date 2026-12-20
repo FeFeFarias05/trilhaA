@@ -41,6 +41,8 @@ Esquema `origem`: as 5 tabelas do desafio, colunas exatas, datas em texto `DD/MM
 | `Excecao` | `id` PK, `cdContrato` FK, `idMovimento` FK, `codigo` enum E1..E8, `gravidade` enum, `sentido` enum opcional (`A_MAIOR`, `A_MENOR`), `valorCobrado`, `valorDevido`, `diferenca` Decimal opcionais, `status` enum (`ABERTA`, `APROVADA`, `REJEITADA`), `memoriaCalculo` Json; único em (`idMovimento`, `codigo`) |
 | `DecisaoExcecao` | `id` PK, `idExcecao` FK, `decisor`, `decisao` enum, `motivo`, `dtDecisao` |
 
+| `Pendencia` | `id` PK, `cdContrato` FK, `idMovimento` FK, `motivo` enum (`SEM_PRECO_VIGENTE`); único em (`idMovimento`, `motivo`) |
+
 `MemoriaCalculo` é `{ regra: string; entradas: Record<string, string>; passos: string[]; resultado: string }`, com todo dinheiro como string decimal.
 
 ## Regras de detecção
@@ -56,7 +58,7 @@ Um movimento `FATURA` com `idBoletimRef` nulo só pode gerar E5 (E3 continua val
 - **E3:** o saldo percorre os movimentos na ordem (`dtEmissaoNf`, `id`). FATURA soma, ESTORNO subtrai. Cada FATURA após a qual o consumido passa de `tetoTotal` (teto inicial mais aditivos aprovados) gera E3.
 - **E6:** por (`cdContrato`, `nrDocMiro`): sem nenhuma FATURA, cada ESTORNO gera E6; com estornos somados maiores que as faturas somadas, cada ESTORNO do documento gera E6.
 
-Só eventos com status `APROVADO` entram nas regras. Reauditar um contrato remove as exceções `ABERTA` que não foram redetectadas e preserva as já decididas.
+Movimento com boletim e sem preço vigente grava uma `Pendencia` (`SEM_PRECO_VIGENTE`) e nunca uma exceção; reauditar apaga as pendências que deixaram de valer. Só eventos com status `APROVADO` entram nas regras. Reauditar um contrato remove as exceções `ABERTA` que não foram redetectadas e preserva as já decididas.
 
 ## Estrutura de arquivos
 
