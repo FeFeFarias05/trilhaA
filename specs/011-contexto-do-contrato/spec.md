@@ -21,7 +21,8 @@ Valores como texto com ponto decimal, datas `AAAA-MM-DD`, tudo determinístico. 
 ## Limites
 
 - No máximo 200 eventos, 500 preços, 50 cláusulas e 100 exceções, em ordem cronológica. Se algum passar, o campo `truncado` lista quais, e o assistente avisa que a resposta pode estar incompleta.
-- Código do contrato validado (até 20 caracteres, letras, números e hífen); fora disso, 404.
+- Código do contrato validado com o mesmo padrão das outras rotas (até 30 caracteres, letras, números, hífen e sublinhado); fora disso, 404.
+- O fim efetivo é calculado com todas as prorrogações e encerramentos aprovados, numa consulta separada, mesmo quando a lista de eventos é cortada.
 
 ## Aceite (cada linha vira teste)
 

@@ -22,7 +22,11 @@ export class ContratosService {
     });
     if (!contrato) throw naoEncontrado();
 
-    const [eventos, precos, clausulas, excecoes] = await Promise.all([
+    const [vigencia, eventos, precos, clausulas, excecoes] = await Promise.all([
+      this.prisma.eventoContratual.findMany({
+        where: { cdContrato, status: 'APROVADO', tipo: { in: ['PRORROGACAO', 'ENCERRAMENTO_ANTECIPADO'] } },
+        select: { tipo: true, status: true, dtInicio: true, dtFim: true },
+      }),
       this.prisma.eventoContratual.findMany({
         where: { cdContrato, status: 'APROVADO' },
         orderBy: [{ dtInicio: 'asc' }, { dtFim: 'asc' }, { id: 'asc' }],
@@ -61,7 +65,9 @@ export class ContratosService {
         cdRegional: contrato.cdRegional,
         dtInicio: dia(contrato.dtInicio),
         dtFimOriginal: dia(contrato.dtFimOriginal),
-        dtFimEfetivo: dia(dataCorte(eventos) ?? fimEfetivo({ dtFimOriginal: contrato.dtFimOriginal, eventos })),
+        dtFimEfetivo: dia(
+          dataCorte(vigencia) ?? fimEfetivo({ dtFimOriginal: contrato.dtFimOriginal, eventos: vigencia }),
+        ),
         vlTetoInicial: dinheiro(contrato.vlTetoInicial),
         saldo: saldo && {
           tetoTotal: dinheiro(saldo.tetoTotal),
