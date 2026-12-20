@@ -99,6 +99,15 @@ enum MotivoRejeicao {
   @@schema("auditoria")
 }
 
+enum TipoClausula {
+  PRAZO
+  PRECO
+  SLA
+  TETO
+
+  @@schema("auditoria")
+}
+
 model Categoria {
   cdCategoria         String     @id @map("cd_categoria")
   nmCategoria         String     @map("nm_categoria")
@@ -129,6 +138,7 @@ model Contrato {
   lancamentos   LancamentoSaldo[]
   excecoes      Excecao[]
   pendencias    Pendencia[]
+  clausulas     Clausula[]
 
   @@map("contrato")
   @@schema("auditoria")
@@ -143,6 +153,7 @@ model DocumentoGed {
   conteudoTexto String?            @map("conteudo_texto")
   contrato      Contrato           @relation(fields: [cdContrato], references: [cdContrato])
   eventos       EventoContratual[]
+  clausulas     Clausula[]
 
   @@map("documento_ged")
   @@schema("auditoria")
@@ -360,4 +371,19 @@ model TbAnexosGed {
 
   @@map("tb_anexos_ged")
   @@schema("origem")
+}
+
+model Clausula {
+  id         Int          @id @default(autoincrement())
+  cdContrato String       @map("cd_contrato")
+  tipo       TipoClausula
+  nrAditivo  String?      @map("nr_aditivo")
+  texto      String
+  idAnexo    String       @map("id_anexo")
+  contrato   Contrato     @relation(fields: [cdContrato], references: [cdContrato])
+  documento  DocumentoGed @relation(fields: [idAnexo], references: [idAnexo])
+
+  @@index([cdContrato, tipo])
+  @@map("clausula")
+  @@schema("auditoria")
 }

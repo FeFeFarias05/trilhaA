@@ -20,23 +20,29 @@ export function dataCorte(eventos: EventoVigencia[]): Date | null {
   return fins.length ? new Date(Math.min(...fins)) : null;
 }
 
+export function fimEfetivo(janela: { dtFimOriginal: Date; eventos: EventoVigencia[] }): Date {
+  return new Date(Math.max(janela.dtFimOriginal.getTime(), ...tempos(aprovados(janela.eventos, 'PRORROGACAO'))));
+}
+
+export function suspensaoNaData(eventos: EventoVigencia[], data: Date): boolean {
+  const t = data.getTime();
+  return aprovados(eventos, 'SUSPENSAO').some(
+    (e) => e.dtInicio && e.dtFim && e.dtInicio.getTime() <= t && t <= e.dtFim.getTime(),
+  );
+}
+
 export function avaliarVigencia(
   janela: { dtInicio: Date; dtFimOriginal: Date; eventos: EventoVigencia[] },
   dataExecucao: Date,
 ): { vigente: true } | { vigente: false; motivo: MotivoInvalido } {
   const t = dataExecucao.getTime();
   const corte = dataCorte(janela.eventos);
-  const fimEfetivo = Math.max(
-    janela.dtFimOriginal.getTime(),
-    ...tempos(aprovados(janela.eventos, 'PRORROGACAO')),
-  );
-  const suspenso = aprovados(janela.eventos, 'SUSPENSAO').some(
-    (e) => e.dtInicio && e.dtFim && e.dtInicio.getTime() <= t && t <= e.dtFim.getTime(),
-  );
+  const fim = fimEfetivo(janela).getTime();
+  const suspenso = suspensaoNaData(janela.eventos, dataExecucao);
 
   if (t < janela.dtInicio.getTime()) return { vigente: false, motivo: 'ANTES_DO_INICIO' };
   if (corte && t > corte.getTime()) return { vigente: false, motivo: 'APOS_CORTE' };
-  if (t > fimEfetivo) return { vigente: false, motivo: 'APOS_FIM' };
+  if (t > fim) return { vigente: false, motivo: 'APOS_FIM' };
   if (suspenso) return { vigente: false, motivo: 'SUSPENSO' };
   return { vigente: true };
 }

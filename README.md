@@ -163,6 +163,26 @@ Motivos: `PRECO_NEGOCIADO_FORA_DA_LPU`, `MEDICAO_CORRIGIDA_EM_CAMPO`, `ADITIVO_N
 | 404 | Exceção inexistente ou de outra regional (a mesma resposta, para não revelar que existe). |
 | 409 | `statusEsperado` diferente do status atual (alguém decidiu antes) ou ação que não vale para o status. Nada é gravado. |
 
+## Workspace do alerta
+
+`GET /excecoes/:id/workspace` (AUDITOR da regional e GESTOR) devolve, para um alerta:
+
+- `excecao`: os mesmos campos da listagem;
+- `competencia`: data de execução do serviço (nula se a fatura não tem boletim);
+- `linhaDoTempo`: início e fim do contrato, todos os eventos (inclusive sugeridos pela IA), as versões de preço do item e `vigenteNaCompetencia` (fim efetivo, data de corte, suspensão na data, eventos que valem e preço vigente), calculados pelas mesmas funções da auditoria;
+- `clausula` (`tipo`, `texto`, `nmArquivo`) ou `semClausula` com o motivo.
+
+| Código | Cláusula mostrada |
+|--------|-------------------|
+| E1 | Preço do aditivo que criou o preço vigente na competência |
+| E2 | Suspensão, encerramento ou prazo, conforme o motivo da memória de cálculo |
+| E3 | Teto |
+| E4 | SLA |
+| E8 | Encerramento |
+| E5, E6, E7 | Nenhuma: regra operacional |
+
+As cláusulas ficam na tabela `clausula`, com o trecho literal do documento de contrato do GED. O seed cria um documento de contrato e as cláusulas de prazo, preço, SLA e teto para cada contrato; num ambiente real, elas viriam da extração por IA aprovada por um humano. Um banco semeado antes desta versão ganha as cláusulas ao subir de novo, mas os preços antigos não ganham `nrAditivoOrigem`: para ver a cláusula do aditivo de reajuste, recrie o volume (`docker compose down -v`).
+
 ## Hooks do git
 
 ```bash

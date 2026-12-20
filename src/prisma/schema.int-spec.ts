@@ -23,9 +23,10 @@ describe('esquema do banco', () => {
     ]);
   });
 
-  it('auditoria tem as 12 tabelas do plano', async () => {
+  it('auditoria tem as 13 tabelas do plano', async () => {
     expect(await tabelasDe(prisma, 'auditoria')).toEqual([
       'categoria',
+      'clausula',
       'contrato',
       'decisao_excecao',
       'documento_ged',

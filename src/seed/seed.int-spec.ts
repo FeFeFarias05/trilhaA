@@ -15,6 +15,7 @@ describe('Seed interrompido', () => {
     await prisma.medicao.deleteMany();
     await prisma.precoLpu.deleteMany();
     await prisma.eventoContratual.deleteMany();
+    await prisma.clausula.deleteMany();
     await prisma.documentoGed.deleteMany();
     await prisma.contrato.deleteMany();
     await prisma.categoria.deleteMany();
@@ -54,7 +55,7 @@ describe('Seed interrompido', () => {
     expect(await prisma.movimentoFatura.count()).toBe(movimentos);
     expect(await prisma.contrato.count()).toBe(CONTRATOS.length);
     expect(await prisma.saldoContrato.count()).toBe(CONTRATOS.length);
-    expect(await prisma.tbAnexosGed.count()).toBe(CONTRATOS.filter((c) => c.anexo).length);
+    expect(await prisma.tbAnexosGed.count()).toBe(CONTRATOS.filter((c) => c.anexo).length + CONTRATOS.length);
     expect(await prisma.eventoContratual.count({ where: { origem: 'IA' } })).toBe(3);
     expect(await prisma.excecao.count()).toBe(12);
     expect(await prisma.pendencia.count()).toBe(1);
