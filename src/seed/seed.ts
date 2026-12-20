@@ -7,10 +7,9 @@ import { IngestaoService } from '../ingestao/ingestao.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaldoService } from '../saldo/saldo.service';
 import { CATEGORIAS, CONTRATOS } from './dados';
+import { aditivoDoPreco, clausulasDe, idDocumentoContrato, itemDe, textoDoContrato } from './clausulas';
 
 const logger = new Logger('Seed');
-
-const item = (cdCategoria: string): string => `${cdCategoria}-01`;
 
 async function inserirOrigem(prisma: PrismaService): Promise<void> {
   let idSeq = 0;
@@ -30,10 +29,11 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
   });
   await prisma.tbItensLpuOrigem.createMany({
     data: CONTRATOS.flatMap((c) =>
-      c.precos.map((p) => ({
+      c.precos.map((p, i) => ({
         idSeq: ++idSeq,
+        nrAditivoOrigem: aditivoDoPreco(i),
         cdContrato: c.cdContrato,
-        cdItemServico: item(c.cdCategoria),
+        cdItemServico: itemDe(c.cdCategoria),
         vlUnitario: p.valor,
         dtInicioVigencia: p.inicio,
         dtFimVigencia: null,
@@ -49,7 +49,7 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
               {
                 idBoletim: `B-${m.doc}`,
                 cdContrato: c.cdContrato,
-                cdItemServico: item(c.cdCategoria),
+                cdItemServico: itemDe(c.cdCategoria),
                 dtExecucaoServico: m.execucao,
                 dtAprovacaoCampo: m.execucao,
                 qtdMedida: m.qtdMedida ?? m.qtd,
@@ -96,8 +96,30 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
   }
 }
 
+async function semearClausulas(prisma: PrismaService): Promise<void> {
+  if ((await prisma.clausula.count()) > 0) return;
+  await prisma.tbAnexosGed.createMany({
+    data: CONTRATOS.map((c) => ({
+      idAnexo: idDocumentoContrato(c.cdContrato),
+      cdContrato: c.cdContrato,
+      tpDocumento: 'CONTRATO',
+      nmArquivo: `${c.cdContrato.toLowerCase()}-contrato.pdf`,
+      dtUpload: c.inicio,
+      conteudoExtraidoTxt: textoDoContrato(c),
+    })),
+    skipDuplicates: true,
+  });
+  await new IngestaoService(prisma).ingerir();
+  await prisma.clausula.createMany({
+    data: CONTRATOS.flatMap((c) =>
+      clausulasDe(c).map((k) => ({ ...k, cdContrato: c.cdContrato, idAnexo: idDocumentoContrato(c.cdContrato) })),
+    ),
+  });
+}
+
 export async function executarSeed(prisma: PrismaService): Promise<void> {
   if ((await prisma.saldoContrato.count()) >= CONTRATOS.length) {
+    await semearClausulas(prisma);
     logger.log('Origem já populada, seed ignorado');
     return;
   }
@@ -131,6 +153,7 @@ export async function executarSeed(prisma: PrismaService): Promise<void> {
     });
   }
 
+  await semearClausulas(prisma);
   const auditoria = new AuditoriaService(prisma, new SaldoService(prisma), new RegistroDetectores());
   for (const c of CONTRATOS) await auditoria.auditar(c.cdContrato);
   logger.log(`Seed concluído: ${CONTRATOS.length} contratos auditados`);

@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { DecisoesService } from '../decisoes/decisoes.service';
+import { WorkspaceService } from '../workspace/workspace.service';
 import { AuditoriaService } from '../excecoes/auditoria.service';
 import { ExcecoesController } from '../excecoes/excecoes.controller';
 import { HealthController } from '../health/health.controller';
@@ -29,6 +30,7 @@ describe('autenticação por JWT', () => {
       providers: [
         { provide: AuditoriaService, useValue: { listar } },
         { provide: DecisoesService, useValue: {} },
+        { provide: WorkspaceService, useValue: {} },
         { provide: PrismaService, useValue: { isReachable: () => Promise.resolve(true) } },
       ],
     }).compile();

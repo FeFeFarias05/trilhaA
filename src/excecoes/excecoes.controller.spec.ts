@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module';
 import { assinarToken } from '../auth/token-teste';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { DecisoesService } from '../decisoes/decisoes.service';
+import { WorkspaceService } from '../workspace/workspace.service';
 import { AuditoriaService } from './auditoria.service';
 import { ExcecoesController } from './excecoes.controller';
 
@@ -22,9 +23,11 @@ describe('ExcecoesController', () => {
   const listarPendencias = jest.fn();
   const decidir = jest.fn();
   const historico = jest.fn();
+  const montar = jest.fn();
   const controller = new ExcecoesController(
     { auditar, listar, listarPendencias } as unknown as AuditoriaService,
     { decidir, historico } as unknown as DecisoesService,
+    { montar } as unknown as WorkspaceService,
   );
 
   beforeEach(() => jest.resetAllMocks());
@@ -159,6 +162,7 @@ describe('ExcecoesController', () => {
         providers: [
           { provide: AuditoriaService, useValue: { auditar, listar, listarPendencias } },
           { provide: DecisoesService, useValue: { decidir, historico } },
+          { provide: WorkspaceService, useValue: { montar } },
         ],
       }).compile();
       app = modulo.createNestApplication();
@@ -300,6 +304,16 @@ describe('ExcecoesController', () => {
           expect((await fetch(`${base}/excecoes/7/decisoes`)).status).toBe(401);
           expect((await postar('', '/excecoes/7/decisoes', valido)).status).toBe(401);
         });
+      });
+
+      it('workspace: auditor com a regional, gestor sem filtro, id inválido 400, sem token 401', async () => {
+        montar.mockResolvedValue({ excecao: { id: 7 } });
+        expect((await fetch(`${base}/excecoes/7/workspace`, com(auditorToken))).status).toBe(200);
+        expect(montar).toHaveBeenLastCalledWith(7, 'Sul');
+        expect((await fetch(`${base}/excecoes/7/workspace`, com(gestorToken))).status).toBe(200);
+        expect(montar).toHaveBeenLastCalledWith(7, undefined);
+        expect((await fetch(`${base}/excecoes/x/workspace`, com(gestorToken))).status).toBe(400);
+        expect((await fetch(`${base}/excecoes/7/workspace`)).status).toBe(401);
       });
 
       it('rotas protegidas respondem 401 sem token', async () => {

@@ -1,16 +1,14 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { Papeis, Usuario } from '../auth/decorators';
 import { escopoDaRegional } from '../auth/escopo-da-regional';
 import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { DecidirDto } from '../decisoes/decidir.dto';
 import { DecisoesService } from '../decisoes/decisoes.service';
+import { WorkspaceService } from '../workspace/workspace.service';
 import { AuditoriaService } from './auditoria.service';
+import { dinheiro, excecaoPublica } from './excecao-publica';
 import { ContratoParamDto } from './dto/contrato-param.dto';
 import { ListarExcecoesDto } from './dto/listar-excecoes.dto';
-
-const dinheiro = (v: Prisma.Decimal | null): string | null =>
-  v === null ? null : v.decimalPlaces() <= 2 ? v.toFixed(2) : v.toString();
 
 const filtrosDoEscopo = (filtros: ListarExcecoesDto, usuario: UsuarioAutenticado): ListarExcecoesDto => {
   if (usuario.papel === 'AUDITOR' && filtros.cdRegional !== undefined) {
@@ -25,7 +23,14 @@ export class ExcecoesController {
   constructor(
     private readonly auditoria: AuditoriaService,
     private readonly decisoes: DecisoesService,
+    private readonly workspace: WorkspaceService,
   ) {}
+
+  @Get('excecoes/:id/workspace')
+  @Papeis('AUDITOR', 'GESTOR')
+  montarWorkspace(@Param('id', ParseIntPipe) id: number, @Usuario() usuario: UsuarioAutenticado) {
+    return this.workspace.montar(id, escopoDaRegional(usuario));
+  }
 
   @Post('excecoes/:id/decisoes')
   @Papeis('AUDITOR')
@@ -63,21 +68,7 @@ export class ExcecoesController {
   @Papeis('AUDITOR', 'GESTOR')
   async listar(@Query() filtros: ListarExcecoesDto, @Usuario() usuario: UsuarioAutenticado) {
     const linhas = await this.auditoria.listar(filtrosDoEscopo(filtros, usuario));
-    return linhas.map((e) => ({
-      id: e.id,
-      cdContrato: e.cdContrato,
-      cdRegional: e.contrato.cdRegional,
-      idMovimento: e.idMovimento,
-      codigo: e.codigo,
-      gravidade: e.gravidade,
-      sentido: e.sentido,
-      valorCobrado: dinheiro(e.valorCobrado),
-      valorDevido: dinheiro(e.valorDevido),
-      diferenca: dinheiro(e.diferenca),
-      status: e.status,
-      obsoleta: e.obsoleta,
-      memoriaCalculo: e.memoriaCalculo,
-    }));
+    return linhas.map(excecaoPublica);
   }
 
   @Get('pendencias')
