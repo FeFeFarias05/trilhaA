@@ -22,6 +22,7 @@ O PDF pede, na trilha A, "extração incremental com Gemini (configurável via .
 - 2026-12-20, rejeitada volta a ser sugerida: "Yes, keep as is" — com o texto alterado, uma sugestão igual a outra já rejeitada entra de novo para o auditor; a rejeição antiga fica no histórico.
 - 2026-12-20, retenção: "Document a policy" — política escrita no ARCHITECTURE.md (5 anos após o fim do contrato, a confirmar com o jurídico; depois, apagam-se trecho e comentário). Sem limpeza automática nesta spec.
 - 2026-12-20, trava do conteúdo (segunda revisão): "Yes, lock them" — depois que o evento sai de `SUGERIDO`, o trigger também recusa mudar tipo, datas, valor, trecho, contrato, documento e origem; o reabrir só vale a partir de `APROVADO` ou `REJEITADO`.
+- 2026-12-20, histórico das decisões antigas: "Yes, backfill" — uma migração copia para `decisao_sugestao` as sugestões já aprovadas ou rejeitadas que ainda não têm histórico, com quem, quando, motivo e comentário gravados nelas (sem quem: "sem registro").
 - 2026-12-20, falha definitiva: "A opção A" — depois de 3 tentativas o documento fica com status de falha e parado; a aba "Sugestões da IA" mostra quantos documentos falharam e um botão "Tentar de novo" para o AUDITOR da regional. Texto sem informação útil não é falha: o documento fica extraído, com nenhum evento sugerido. Se o texto mudar na origem, o documento volta a ser pendente.
 
 ## O quê
