@@ -196,6 +196,7 @@ Os documentos do GED viram sugestões de eventos (suspensão, prorrogação, enc
 |------|------|--------|
 | `GET /sugestoes?situacao=PENDENTE\|DECIDIDA` | AUDITOR da regional, GESTOR | Sugestões esperando decisão (padrão) ou já aprovadas/rejeitadas, com trecho, arquivo e origem |
 | `GET /sugestoes/:id/decisoes` | AUDITOR da regional, GESTOR | `{ id, cdRegional, status, decisoes }`: histórico de decisões, reaberturas e obsolescência |
+| `GET /contratos/:cdContrato/contexto` | AUDITOR da regional, GESTOR | Dados do contrato para o assistente de perguntas da trilhaB: fim efetivo, saldo, eventos aprovados, preços, cláusulas e exceções abertas, com limite por bloco e lista `truncado` |
 | `POST /sugestoes/:id/decisao` | AUDITOR da regional | `{ acao: APROVAR }` aprova e refaz a auditoria do contrato; `{ acao: REJEITAR, motivo, comentario? }` rejeita; `{ acao: REABRIR, comentario }` (10 a 500 caracteres) volta para `SUGERIDO` e, se estava aprovada, refaz a auditoria |
 | `GET /extracao/falhas` | AUDITOR da regional, GESTOR | Documentos com `FALHOU`, tentativas e código do erro |
 | `POST /extracao/documentos/:idAnexo/tentar-de-novo` | AUDITOR da regional | `FALHOU` volta a `PENDENTE` |
