@@ -25,12 +25,12 @@ export class AuditoriaService {
     private readonly registro: RegistroDetectores,
   ) {}
 
-  async auditar(cdContrato: string): Promise<ResultadoAuditoria> {
+  async auditar(cdContrato: string, regional?: string): Promise<ResultadoAuditoria> {
     const contrato = await this.prisma.contrato.findUnique({
       where: { cdContrato },
       include: { categoria: true },
     });
-    if (!contrato) {
+    if (!contrato || (regional !== undefined && contrato.cdRegional !== regional)) {
       throw new NotFoundException('contrato não encontrado');
     }
     const regras = resolverRegras(contrato.categoria);

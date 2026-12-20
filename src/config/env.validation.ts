@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  MinLength,
   Max,
   Min,
   ValidateIf,
@@ -21,6 +22,10 @@ export class EnvVars {
   @Min(1)
   @Max(65535)
   PORT: number = 3001;
+
+  @IsString()
+  @MinLength(32)
+  JWT_SECRET!: string;
 
   @IsIn(['mock', 'real'])
   GEMINI_MODE!: 'mock' | 'real';

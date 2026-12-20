@@ -208,6 +208,13 @@ describe('AuditoriaService', () => {
     await expect(servico.auditar('X<script>')).rejects.toThrow('contrato não encontrado');
   });
 
+  it('contrato de outra regional lança o mesmo NotFoundException e não grava', async () => {
+    await expect(servico.auditar('X')).rejects.toThrow('contrato não encontrado');
+    await expect(servico.auditar('C1', 'NORTE')).rejects.toThrow('contrato não encontrado');
+    expect(await persistidas()).toEqual([]);
+    await expect(servico.auditar('C1', 'SUL')).resolves.toBeDefined();
+  });
+
   it('persiste a memória de cálculo', async () => {
     await fatura('D1', 'B1', 12);
     await servico.auditar('C1');

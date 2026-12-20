@@ -1,8 +1,19 @@
 import { INestApplication, NotFoundException, ValidationPipe } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
+import { AuthModule } from '../auth/auth.module';
+import { assinarToken } from '../auth/token-teste';
+import { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { AuditoriaService } from './auditoria.service';
 import { ExcecoesController } from './excecoes.controller';
+
+const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres!';
+const gestor: UsuarioAutenticado = { sub: 'g', papel: 'GESTOR', regional: null };
+const auditorSul: UsuarioAutenticado = { sub: 'a', papel: 'AUDITOR', regional: 'Sul' };
+const token = (papel: 'AUDITOR' | 'GESTOR', regional?: string): string =>
+  assinarToken({ sub: 'u', papel, regional, exp: Math.floor(Date.now() / 1000) + 3600 }, SEGREDO);
+const com = (jwt: string) => ({ headers: { authorization: `Bearer ${jwt}` } });
 
 describe('ExcecoesController', () => {
   const auditar = jest.fn();
@@ -14,7 +25,7 @@ describe('ExcecoesController', () => {
 
   it('propaga 404 de contrato desconhecido', async () => {
     auditar.mockRejectedValue(new NotFoundException());
-    await expect(controller.auditar({ cdContrato: 'X' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(controller.auditar({ cdContrato: 'X' }, auditorSul)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('serializa dinheiro como string', async () => {
@@ -33,7 +44,7 @@ describe('ExcecoesController', () => {
       ],
       pendencias: [],
     });
-    const resultado = await controller.auditar({ cdContrato: 'C1' });
+    const resultado = await controller.auditar({ cdContrato: 'C1' }, auditorSul);
     expect(resultado.excecoes[0]).toMatchObject({
       valorCobrado: '120.00',
       valorDevido: null,
@@ -57,7 +68,7 @@ describe('ExcecoesController', () => {
       ],
       pendencias: [],
     });
-    const resultado = await controller.auditar({ cdContrato: 'C1' });
+    const resultado = await controller.auditar({ cdContrato: 'C1' }, auditorSul);
     expect(resultado.excecoes[0]).toMatchObject({
       valorCobrado: '10.1239',
       valorDevido: '10.1234',
@@ -67,7 +78,7 @@ describe('ExcecoesController', () => {
 
   it('repassa os filtros da listagem', async () => {
     listar.mockResolvedValue([]);
-    await expect(controller.listar({ cdContrato: 'C1', cdRegional: 'SUL' })).resolves.toEqual([]);
+    await expect(controller.listar({ cdContrato: 'C1', cdRegional: 'SUL' }, gestor)).resolves.toEqual([]);
     expect(listar).toHaveBeenCalledWith({ cdContrato: 'C1', cdRegional: 'SUL' });
   });
 
@@ -80,7 +91,7 @@ describe('ExcecoesController', () => {
       movimento: { nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1' },
     };
     listarPendencias.mockResolvedValue([linha]);
-    await expect(controller.listarPendencias({ cdContrato: 'C1' })).resolves.toEqual([
+    await expect(controller.listarPendencias({ cdContrato: 'C1' }, gestor)).resolves.toEqual([
       { id: 1, cdContrato: 'C1', idMovimento: 7, nrDocMiro: 'D1', linha: 2, idBoletimRef: 'B1', motivo: 'SEM_PRECO_VIGENTE' },
     ]);
     expect(listarPendencias).toHaveBeenCalledWith({ cdContrato: 'C1' });
@@ -89,10 +100,17 @@ describe('ExcecoesController', () => {
   describe('HTTP', () => {
     let app: INestApplication;
     let base: string;
+    const gestorToken = token('GESTOR');
+    const auditorToken = token('AUDITOR', 'Sul');
 
     beforeAll(async () => {
+      process.env.JWT_SECRET = SEGREDO;
       listar.mockResolvedValue([]);
       const modulo = await Test.createTestingModule({
+        imports: [
+          ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+          AuthModule,
+        ],
         controllers: [ExcecoesController],
         providers: [{ provide: AuditoriaService, useValue: { auditar, listar, listarPendencias } }],
       }).compile();
@@ -105,20 +123,20 @@ describe('ExcecoesController', () => {
     afterAll(() => app.close());
 
     it('GET /excecoes?foo=1 responde 400', async () => {
-      const resposta = await fetch(`${base}/excecoes?foo=1`);
+      const resposta = await fetch(`${base}/excecoes?foo=1`, com(gestorToken));
       expect(resposta.status).toBe(400);
     });
 
     it.each(['cdContrato', 'cdRegional'])('GET /excecoes com %s inválido responde 400', async (campo) => {
       for (const valor of ['a%20b', 'x'.repeat(31), "C1'--"]) {
-        const resposta = await fetch(`${base}/excecoes?${campo}=${valor}`);
+        const resposta = await fetch(`${base}/excecoes?${campo}=${valor}`, com(gestorToken));
         expect(resposta.status).toBe(400);
       }
     });
 
     it('POST /auditoria com cdContrato inválido responde 400', async () => {
       for (const valor of ['a%20b', 'x'.repeat(31), 'C1.2']) {
-        const resposta = await fetch(`${base}/auditoria/${valor}`, { method: 'POST' });
+        const resposta = await fetch(`${base}/auditoria/${valor}`, { method: 'POST', headers: com(auditorToken).headers });
         expect(resposta.status).toBe(400);
       }
       expect(auditar).not.toHaveBeenCalled();
@@ -126,28 +144,72 @@ describe('ExcecoesController', () => {
 
     it('POST /auditoria com cdContrato válido responde 200', async () => {
       auditar.mockResolvedValue({ excecoes: [], pendencias: [] });
-      const resposta = await fetch(`${base}/auditoria/C-001`, { method: 'POST' });
+      const resposta = await fetch(`${base}/auditoria/C-001`, { method: 'POST', headers: com(auditorToken).headers });
       expect(resposta.status).toBe(200);
-      expect(auditar).toHaveBeenCalledWith('C-001');
+      expect(auditar).toHaveBeenCalledWith('C-001', 'Sul');
     });
 
     it('GET /pendencias rejeita parâmetro desconhecido e filtros inválidos', async () => {
-      expect((await fetch(`${base}/pendencias?foo=1`)).status).toBe(400);
-      expect((await fetch(`${base}/pendencias?cdRegional=a%20b`)).status).toBe(400);
-      expect((await fetch(`${base}/pendencias?cdContrato=${'x'.repeat(31)}`)).status).toBe(400);
+      expect((await fetch(`${base}/pendencias?foo=1`, com(gestorToken))).status).toBe(400);
+      expect((await fetch(`${base}/pendencias?cdRegional=a%20b`, com(gestorToken))).status).toBe(400);
+      expect((await fetch(`${base}/pendencias?cdContrato=${'x'.repeat(31)}`, com(gestorToken))).status).toBe(400);
     });
 
     it('GET /pendencias com filtros válidos repassa e responde 200', async () => {
       listarPendencias.mockResolvedValue([]);
-      const resposta = await fetch(`${base}/pendencias?cdContrato=C-001&cdRegional=Sul`);
+      const resposta = await fetch(`${base}/pendencias?cdContrato=C-001&cdRegional=Sul`, com(gestorToken));
       expect(resposta.status).toBe(200);
       expect(listarPendencias).toHaveBeenCalledWith({ cdContrato: 'C-001', cdRegional: 'Sul' });
     });
 
     it('GET /excecoes com filtro válido responde 200', async () => {
       listar.mockResolvedValue([]);
-      const resposta = await fetch(`${base}/excecoes?cdRegional=SUL`);
+      const resposta = await fetch(`${base}/excecoes?cdRegional=SUL`, com(gestorToken));
       expect(resposta.status).toBe(200);
+    });
+
+    describe('isolamento por regional', () => {
+      it('auditor lista só a própria regional', async () => {
+        listar.mockResolvedValue([]);
+        listarPendencias.mockResolvedValue([]);
+        expect((await fetch(`${base}/excecoes`, com(auditorToken))).status).toBe(200);
+        expect(listar).toHaveBeenCalledWith({ cdRegional: 'Sul' });
+        expect((await fetch(`${base}/pendencias`, com(auditorToken))).status).toBe(200);
+        expect(listarPendencias).toHaveBeenCalledWith({ cdRegional: 'Sul' });
+      });
+
+      it('auditor com cdRegional na URL recebe 400 sem consultar', async () => {
+        expect((await fetch(`${base}/excecoes?cdRegional=Nordeste`, com(auditorToken))).status).toBe(400);
+        expect((await fetch(`${base}/pendencias?cdRegional=Sul`, com(auditorToken))).status).toBe(400);
+        expect(listar).not.toHaveBeenCalled();
+        expect(listarPendencias).not.toHaveBeenCalled();
+      });
+
+      it('gestor lista todas e filtra por cdRegional', async () => {
+        listar.mockResolvedValue([]);
+        await fetch(`${base}/excecoes`, com(gestorToken));
+        expect(listar).toHaveBeenLastCalledWith({});
+        await fetch(`${base}/excecoes?cdRegional=Nordeste`, com(gestorToken));
+        expect(listar).toHaveBeenLastCalledWith({ cdRegional: 'Nordeste' });
+      });
+
+      it('auditar repassa a regional do auditor', async () => {
+        auditar.mockResolvedValue({ excecoes: [], pendencias: [] });
+        await fetch(`${base}/auditoria/C-009`, { method: 'POST', headers: com(auditorToken).headers });
+        expect(auditar).toHaveBeenCalledWith('C-009', 'Sul');
+      });
+
+      it('POST /auditoria responde 403 para gestor sem auditar', async () => {
+        const resposta = await fetch(`${base}/auditoria/C-009`, { method: 'POST', headers: com(gestorToken).headers });
+        expect(resposta.status).toBe(403);
+        expect(auditar).not.toHaveBeenCalled();
+      });
+
+      it('rotas protegidas respondem 401 sem token', async () => {
+        expect((await fetch(`${base}/excecoes`)).status).toBe(401);
+        expect((await fetch(`${base}/pendencias`)).status).toBe(401);
+        expect((await fetch(`${base}/auditoria/C-009`, { method: 'POST' })).status).toBe(401);
+      });
     });
   });
 });

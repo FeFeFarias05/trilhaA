@@ -8,7 +8,33 @@ API NestJS com Prisma e PostgreSQL.
 cp .env.example .env
 ```
 
-Não é preciso editar nada: com `GEMINI_MODE=mock` nenhuma chave é necessária (`GEMINI_API_KEY` pode ficar vazia).
+Com `GEMINI_MODE=mock` nenhuma chave da IA é necessária (`GEMINI_API_KEY` pode ficar vazia). É obrigatório trocar `JWT_SECRET` no `.env` por um segredo aleatório de 32 ou mais caracteres, o mesmo usado pelo BFF; sem isso a API não sobe:
+
+```bash
+openssl rand -hex 32
+```
+
+## Autenticação
+
+Todas as rotas, exceto `GET /health`, exigem `Authorization: Bearer <jwt>` assinado com `JWT_SECRET` em HS256 (outros algoritmos são rejeitados). Claims esperadas:
+
+- `sub`: identificador do usuário (texto não vazio).
+- `exp`: expiração em segundos Unix (obrigatória).
+- `papel`: `AUDITOR` ou `GESTOR`.
+- `regional`: obrigatória e não vazia para `AUDITOR` (igual ao `cdRegional` dos contratos, por exemplo `Sul`); ignorada para `GESTOR`.
+
+Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
+
+- `AUDITOR` enxerga só a própria regional em `GET /excecoes` e `GET /pendencias`; enviar `cdRegional` responde 400. Só ele usa `POST /auditoria/:cdContrato`, e contrato de outra regional responde 404 (igual a contrato inexistente).
+- `GESTOR` lê todas as regionais, com `cdRegional` como filtro opcional, e recebe 403 em `POST /auditoria/:cdContrato`.
+
+Gerar um token de teste válido por 2 horas (lê `JWT_SECRET` do `.env`):
+
+```bash
+npm run token:teste -- AUDITOR Sul
+npm run token:teste -- GESTOR
+curl -H "Authorization: Bearer $(npm run -s token:teste -- AUDITOR Sul)" localhost:3001/excecoes
+```
 
 ## Executar com Docker
 
@@ -41,19 +67,19 @@ Datas de 2026, regionais Sul, Nordeste e Sudeste. Detalhes em `specs/001-regras-
 Listar as exceções, ordenadas por gravidade (ALTA, MEDIA, BAIXA):
 
 ```bash
-curl localhost:3001/excecoes
+curl -H "Authorization: Bearer $TOKEN" localhost:3001/excecoes
 ```
 
 Listar as pendências (movimentos sem preço vigente, gravados na auditoria e que não geram exceção), ordenadas por contrato e movimento; aceita os mesmos filtros `cdContrato` e `cdRegional`:
 
 ```bash
-curl localhost:3001/pendencias
+curl -H "Authorization: Bearer $TOKEN" localhost:3001/pendencias
 ```
 
 Reauditar um contrato:
 
 ```bash
-curl -X POST localhost:3001/auditoria/C-007
+curl -X POST -H "Authorization: Bearer $TOKEN" localhost:3001/auditoria/C-007
 ```
 
 ## Testes
@@ -73,7 +99,8 @@ Atenção:
 - `npm run test:int` apaga todas as tabelas do banco para o qual `DATABASE_URL` aponta, inclusive os dados de demonstração do seed. Use um banco separado ou reinicie a api para repopular.
 - `npm run seed` roda `dist/seed/main`, então exige `npm run build` antes.
 - Troque `POSTGRES_PASSWORD` no `.env` antes de compartilhar a máquina ou a porta.
-- A api escuta somente em localhost (`127.0.0.1:3001`) até a spec de autenticação.
+- A api escuta somente em localhost (`127.0.0.1:3001`).
+- O `JWT_SECRET` do `.env` é lido só pelo processo; nunca o commite nem o registre em logs.
 
 ## Detectores por categoria
 
