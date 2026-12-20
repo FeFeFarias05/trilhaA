@@ -1,50 +1,39 @@
-import {
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Prisma } from "@prisma/client";
-import { createHash } from "node:crypto";
-import { setTimeout as esperar } from "node:timers/promises";
-import { EnvVars } from "../config/env.validation";
-import { PrismaService } from "../prisma/prisma.service";
-import { conferir } from "./conferir";
-import { extrairComGemini } from "./gemini";
-import { lerPadroes, ORIGEM_MOCK } from "./leitor-de-padroes";
-import { mascarar } from "./mascarar";
-import { FalhaExtracao, Sugestao } from "./sugestao";
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { EnvVars } from '../config/env.validation';
+import { PrismaService } from '../prisma/prisma.service';
+import { conferir } from './conferir';
+import { extrairComGemini } from './gemini';
+import { lerPadroes, ORIGEM_MOCK } from './leitor-de-padroes';
+import { mascarar } from './mascarar';
+import { FalhaExtracao, Sugestao } from './sugestao';
 
 export interface ConfigExtracao {
-  modo: "mock" | "real";
+  modo: 'mock' | 'real';
   chave?: string;
   modelo: string;
   esperasMs: number[];
 }
 
-export const configDoAmbiente = (
-  config: ConfigService<EnvVars, true>,
-): ConfigExtracao => ({
-  modo: config.get("GEMINI_MODE", { infer: true }),
-  chave: config.get("GEMINI_API_KEY", { infer: true }),
-  modelo: config.get("GEMINI_MODEL", { infer: true }),
+export const configDoAmbiente = (config: ConfigService<EnvVars, true>): ConfigExtracao => ({
+  modo: config.get('GEMINI_MODE', { infer: true }),
+  chave: config.get('GEMINI_API_KEY', { infer: true }),
+  modelo: config.get('GEMINI_MODEL', { infer: true }),
   esperasMs: [2000, 4000],
 });
 
 const PRAZO_DA_RESERVA_MS = 5 * 60 * 1000;
 
-const repetir = (codigo: string): boolean =>
-  !/^HTTP_4\d\d$/.test(codigo) || codigo === "HTTP_429";
+const repetir = (codigo: string): boolean => !/^HTTP_4\d\d$/.test(codigo) || codigo === 'HTTP_429';
 
 class ReservaPerdida extends Error {}
 
-const hash = (texto: string): string =>
-  createHash("sha256").update(texto).digest("hex");
+const hash = (texto: string): string => createHash('sha256').update(texto).digest('hex');
 
-export async function marcarPendentes(
-  tx: Prisma.TransactionClient,
-): Promise<void> {
+export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<void> {
   const documentos = await tx.documentoGed.findMany({
     where: { conteudoTexto: { not: null } },
     select: {
@@ -60,7 +49,7 @@ export async function marcarPendentes(
     if (d.extracao?.hashTexto === novo) continue;
     const pendente = {
       hashTexto: novo,
-      status: "PENDENTE" as const,
+      status: 'PENDENTE' as const,
       tentativas: 0,
       erro: null,
       sugeridos: 0,
@@ -85,16 +74,16 @@ export class ExtracaoService {
   ) {}
 
   get origem(): string {
-    return this.config.modo === "real" ? this.config.modelo : ORIGEM_MOCK;
+    return this.config.modo === 'real' ? this.config.modelo : ORIGEM_MOCK;
   }
 
   async liberarPresos(): Promise<void> {
     await this.prisma.extracaoDocumento.updateMany({
       where: {
-        status: "PROCESSANDO",
+        status: 'PROCESSANDO',
         atualizadoEm: { lt: new Date(Date.now() - PRAZO_DA_RESERVA_MS) },
       },
-      data: { status: "PENDENTE" },
+      data: { status: 'PENDENTE' },
     });
   }
 
@@ -102,8 +91,7 @@ export class ExtracaoService {
     if (this.rodando) return;
     this.rodando = true;
     try {
-      for (let id = await this.reservar(); id; id = await this.reservar())
-        await this.processar(id);
+      for (let id = await this.reservar(); id; id = await this.reservar()) await this.processar(id);
     } finally {
       this.rodando = false;
     }
@@ -112,7 +100,7 @@ export class ExtracaoService {
   async falhas(regional?: string) {
     const linhas = await this.prisma.extracaoDocumento.findMany({
       where: {
-        status: "FALHOU",
+        status: 'FALHOU',
         ...(regional !== undefined && {
           documento: { contrato: { cdRegional: regional } },
         }),
@@ -120,7 +108,7 @@ export class ExtracaoService {
       include: {
         documento: { include: { contrato: { select: { cdRegional: true } } } },
       },
-      orderBy: { idAnexo: "asc" },
+      orderBy: { idAnexo: 'asc' },
     });
     return linhas.map((l) => ({
       idAnexo: l.idAnexo,
@@ -143,47 +131,42 @@ export class ExtracaoService {
       },
       select: { idAnexo: true },
     });
-    if (!existe) throw new NotFoundException("documento não encontrado");
+    if (!existe) throw new NotFoundException('documento não encontrado');
     const { count } = await this.prisma.extracaoDocumento.updateMany({
-      where: { idAnexo, status: "FALHOU" },
-      data: { status: "PENDENTE", tentativas: 0, erro: null },
+      where: { idAnexo, status: 'FALHOU' },
+      data: { status: 'PENDENTE', tentativas: 0, erro: null },
     });
-    if (count === 0)
-      throw new ConflictException("o documento não está com falha");
+    if (count === 0) throw new ConflictException('o documento não está com falha');
     this.processarPendentes().catch((erro: unknown) =>
-      this.logger.error(
-        `processador de extração falhou: ${erro instanceof Error ? erro.name : "desconhecido"}`,
-      ),
+      this.logger.error(`processador de extração falhou: ${erro instanceof Error ? erro.name : 'desconhecido'}`),
     );
-    return { idAnexo, status: "PENDENTE" as const };
+    return { idAnexo, status: 'PENDENTE' as const };
   }
 
   private async reservar(): Promise<string | null> {
     for (;;) {
       const proximo = await this.prisma.extracaoDocumento.findFirst({
-        where: { status: "PENDENTE" },
-        orderBy: { atualizadoEm: "asc" },
+        where: { status: 'PENDENTE' },
+        orderBy: { atualizadoEm: 'asc' },
         select: { idAnexo: true },
       });
       if (!proximo) return null;
       const { count } = await this.prisma.extracaoDocumento.updateMany({
-        where: { idAnexo: proximo.idAnexo, status: "PENDENTE" },
-        data: { status: "PROCESSANDO" },
+        where: { idAnexo: proximo.idAnexo, status: 'PENDENTE' },
+        data: { status: 'PROCESSANDO' },
       });
       if (count === 1) return proximo.idAnexo;
     }
   }
 
   private async extrair(texto: string): Promise<Sugestao[]> {
-    if (this.config.modo !== "real") return lerPadroes(texto);
-    return extrairComGemini(this.config.chave ?? "", this.config.modelo, texto);
+    if (this.config.modo !== 'real') return lerPadroes(texto);
+    return extrairComGemini(this.config.chave ?? '', this.config.modelo, texto);
   }
 
   private async processar(idAnexo: string): Promise<void> {
-    const { hashTexto } = await this.prisma.extracaoDocumento.findUniqueOrThrow(
-      { where: { idAnexo } },
-    );
-    const reserva = { idAnexo, status: "PROCESSANDO" as const, hashTexto };
+    const { hashTexto } = await this.prisma.extracaoDocumento.findUniqueOrThrow({ where: { idAnexo } });
+    const reserva = { idAnexo, status: 'PROCESSANDO' as const, hashTexto };
     try {
       await this.extrairDocumento(idAnexo, reserva);
     } catch (erro) {
@@ -191,32 +174,29 @@ export class ExtracaoService {
       this.logger.error(`extração de ${idAnexo} falhou: INTERNO`);
       await this.prisma.extracaoDocumento.updateMany({
         where: reserva,
-        data: { status: "FALHOU", erro: "INTERNO" },
+        data: { status: 'FALHOU', erro: 'INTERNO' },
       });
     }
   }
 
   private async extrairDocumento(
     idAnexo: string,
-    reserva: { idAnexo: string; status: "PROCESSANDO"; hashTexto: string },
+    reserva: { idAnexo: string; status: 'PROCESSANDO'; hashTexto: string },
   ): Promise<void> {
     const documento = await this.prisma.documentoGed.findUniqueOrThrow({
       where: { idAnexo },
     });
-    const texto = mascarar(documento.conteudoTexto ?? "");
+    const texto = mascarar(documento.conteudoTexto ?? '');
     let sugestoes: Sugestao[] | null = null;
-    let codigo = "DESCONHECIDO";
+    let codigo = 'DESCONHECIDO';
     let tentativas = 0;
-    while (
-      sugestoes === null &&
-      tentativas < this.config.esperasMs.length + 1
-    ) {
+    while (sugestoes === null && tentativas < this.config.esperasMs.length + 1) {
       if (tentativas > 0) await esperar(this.config.esperasMs[tentativas - 1]);
       tentativas += 1;
       try {
         sugestoes = await this.extrair(texto);
       } catch (erro) {
-        codigo = erro instanceof FalhaExtracao ? erro.codigo : "DESCONHECIDO";
+        codigo = erro instanceof FalhaExtracao ? erro.codigo : 'DESCONHECIDO';
         if (!repetir(codigo)) break;
       }
     }
@@ -225,7 +205,7 @@ export class ExtracaoService {
       await this.prisma.extracaoDocumento.updateMany({
         where: reserva,
         data: {
-          status: "FALHOU",
+          status: 'FALHOU',
           tentativas,
           erro: codigo,
           modelo: this.origem,
@@ -239,7 +219,7 @@ export class ExtracaoService {
       const { count } = await tx.extracaoDocumento.updateMany({
         where: reserva,
         data: {
-          status: "EXTRAIDO",
+          status: 'EXTRAIDO',
           tentativas,
           erro: null,
           modelo: this.origem,
@@ -258,8 +238,8 @@ export class ExtracaoService {
           dtInicio: s.dtInicio ? new Date(`${s.dtInicio}T00:00:00.000Z`) : null,
           dtFim: s.dtFim ? new Date(`${s.dtFim}T00:00:00.000Z`) : null,
           valor: s.valor,
-          origem: "IA" as const,
-          status: "SUGERIDO" as const,
+          origem: 'IA' as const,
+          status: 'SUGERIDO' as const,
           origemExtracao: this.origem,
           trechoLiteral: s.trecho,
         })),

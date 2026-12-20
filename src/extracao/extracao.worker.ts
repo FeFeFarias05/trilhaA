@@ -1,17 +1,10 @@
-import {
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-  OnApplicationShutdown,
-} from "@nestjs/common";
-import { ExtracaoService } from "./extracao.service";
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { ExtracaoService } from './extracao.service';
 
 const INTERVALO_MS = 10000;
 
 @Injectable()
-export class ExtracaoWorker
-  implements OnApplicationBootstrap, OnApplicationShutdown
-{
+export class ExtracaoWorker implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(ExtracaoWorker.name);
   private relogio?: NodeJS.Timeout;
 
@@ -32,11 +25,7 @@ export class ExtracaoWorker
       .liberarPresos()
       .then(() => this.extracao.processarPendentes())
       .catch((erro: unknown) => {
-        this.logger.error(
-          erro instanceof Error
-            ? erro.name
-            : "falha no processador de extração",
-        );
+        this.logger.error(erro instanceof Error ? erro.name : 'falha no processador de extração');
       });
   }
 }

@@ -1,4 +1,4 @@
-import { TipoEvento } from "@prisma/client";
+import { TipoEvento } from '@prisma/client';
 
 export interface Sugestao {
   tipo: TipoEvento;
@@ -9,18 +9,14 @@ export interface Sugestao {
 }
 
 export const TIPOS: readonly TipoEvento[] = [
-  "SUSPENSAO",
-  "PRORROGACAO",
-  "ENCERRAMENTO_ANTECIPADO",
-  "ADITIVO_FINANCEIRO",
+  'SUSPENSAO',
+  'PRORROGACAO',
+  'ENCERRAMENTO_ANTECIPADO',
+  'ADITIVO_FINANCEIRO',
 ];
 
 export type MotivoDescarte =
-  | "FORMATO"
-  | "DATAS_INVALIDAS"
-  | "TRECHO_AUSENTE"
-  | "DADO_FORA_DO_TRECHO"
-  | "REPETIDO";
+  'FORMATO' | 'DATAS_INVALIDAS' | 'TRECHO_AUSENTE' | 'TIPO_FORA_DO_TRECHO' | 'DADO_FORA_DO_TRECHO' | 'REPETIDO';
 
 export class FalhaExtracao extends Error {
   constructor(readonly codigo: string) {
