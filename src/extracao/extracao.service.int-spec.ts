@@ -359,6 +359,12 @@ describe('extração de eventos e sugestões com o seed', () => {
     await expect(
       prisma.eventoContratual.update({ where: { id: rejeitada.id }, data: { decididoPor: 'outra pessoa' } }),
     ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
+    await expect(
+      prisma.eventoContratual.update({
+        where: { id: rejeitada.id },
+        data: { dtFim: new Date('2026-07-12T00:00:00.000Z') },
+      }),
+    ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
   });
 
   it('reabrir a suspensão aprovada do C-006 tira o E2, volta para a lista e guarda o histórico', async () => {
@@ -428,5 +434,11 @@ describe('extração de eventos e sugestões com o seed', () => {
     await expect(
       sugestoes.decidir(obsoleta.id, { acao: 'REABRIR', comentario: 'quero reabrir esta' }, 'u3', 'Nordeste'),
     ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      prisma.eventoContratual.update({
+        where: { id: obsoleta.id },
+        data: { status: 'SUGERIDO' },
+      }),
+    ).rejects.toThrow('decisão de evento contratual não pode ser alterada');
   });
 });
