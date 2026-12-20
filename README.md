@@ -14,6 +14,21 @@ Com `GEMINI_MODE=mock` nenhuma chave da IA é necessária (`GEMINI_API_KEY` pode
 openssl rand -hex 32
 ```
 
+## Papéis do banco
+
+As 5 tabelas de `origem` são somente leitura para a API por permissão do PostgreSQL, não por convenção.
+
+- Administrador (`POSTGRES_USER`, via `DATABASE_URL_ADMIN`): dono das tabelas. Usado só por `prisma migrate deploy`, pelo provisionamento dos papéis e pelo seed, que insere na origem para simular o ERP.
+- Aplicação (`trilha_app`, via `DATABASE_URL`): usado pela API em execução. Em `origem` tem só `USAGE` e `SELECT`; em `auditoria`, `SELECT`, `INSERT`, `UPDATE`, `DELETE` e uso das sequências, inclusive em tabelas criadas depois por migração (`ALTER DEFAULT PRIVILEGES`). Não tem `CREATE`, `TRUNCATE` nem posse de nenhum objeto; qualquer escrita na origem responde `permission denied`.
+
+`APP_DB_PASSWORD` é obrigatória e precisa ter 16 ou mais caracteres (o valor do `.env.example` é inválido de propósito). Use hexadecimal para não precisar escapar a senha na URL, e repita o mesmo valor em `DATABASE_URL`:
+
+```bash
+openssl rand -hex 16
+```
+
+O provisionamento (`src/prisma/provisionar-papeis.ts`, `npm run db:papeis` depois de `npm run build`) é idempotente: cria `trilha_app` se não existir, sempre redefine a senha a partir de `APP_DB_PASSWORD` (trocar a variável e reiniciar aplica a nova senha) e reaplica as permissões. Ele usa o Prisma, já instalado em produção, em vez de um cliente `psql` ou do pacote `pg`: a senha entra como parâmetro ligado (`set_config`) e o comando `ALTER ROLE` é montado dentro do banco com `format('%L')`, então ela nunca aparece numa linha de comando, num log ou na saída.
+
 ## Autenticação
 
 Todas as rotas, exceto `GET /health`, exigem `Authorization: Bearer <jwt>` assinado com `JWT_SECRET` em HS256 (outros algoritmos são rejeitados). Claims esperadas:
@@ -44,7 +59,7 @@ docker compose up --build
 
 Verificação: http://localhost:3001/health
 
-Ao subir, a API aplica as migrações, roda o seed (`npm run seed`, só popula se a origem estiver vazia) e audita os contratos.
+Ao subir, o container aplica as migrações, provisiona o papel `trilha_app` e roda o seed (`npm run seed`, só popula se a origem estiver vazia, e audita os contratos), os três com `DATABASE_URL_ADMIN`; depois inicia a API com `DATABASE_URL` (`trilha_app`), sem `DATABASE_URL_ADMIN`, `APP_DB_PASSWORD` e `POSTGRES_PASSWORD` no ambiente do processo.
 
 ## Contratos do seed
 
@@ -88,17 +103,20 @@ curl -X POST -H "Authorization: Bearer $TOKEN" localhost:3001/auditoria/C-007
 npm test
 ```
 
-Testes de integração (exigem o banco no ar: `docker compose up -d db`, com `DATABASE_URL` apontando para `localhost:5432`):
+Testes de integração (exigem o banco no ar, migrado e com `DATABASE_URL_ADMIN` apontando para `localhost:5432`). Eles conectam como administrador (`jest.int.setup.js` copia `DATABASE_URL_ADMIN` para `DATABASE_URL`); `src/prisma/papeis.int-spec.ts` provisiona `trilha_app` com uma senha aleatória e prova as permissões conectado como ele:
 
 ```bash
+docker compose up -d db
+set -a; . ./.env; set +a
+DATABASE_URL="$DATABASE_URL_ADMIN" npx prisma migrate deploy
 npm run test:int
 ```
 
 Atenção:
 
-- `npm run test:int` apaga todas as tabelas do banco para o qual `DATABASE_URL` aponta, inclusive os dados de demonstração do seed. Use um banco separado ou reinicie a api para repopular.
+- `npm run test:int` apaga todas as tabelas do banco para o qual `DATABASE_URL_ADMIN` aponta, inclusive os dados de demonstração do seed. Use um banco separado ou reinicie a api para repopular.
 - `npm run seed` roda `dist/seed/main`, então exige `npm run build` antes.
-- Troque `POSTGRES_PASSWORD` no `.env` antes de compartilhar a máquina ou a porta.
+- Troque `POSTGRES_PASSWORD` e `APP_DB_PASSWORD` no `.env` antes de compartilhar a máquina ou a porta.
 - A api escuta somente em localhost (`127.0.0.1:3001`).
 - O `JWT_SECRET` do `.env` é lido só pelo processo; nunca o commite nem o registre em logs.
 

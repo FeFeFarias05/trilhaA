@@ -12,6 +12,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "seed": "node dist/seed/main",
+    "db:papeis": "node --env-file=.env dist/prisma/provisionar-papeis",
     "token:teste": "node --env-file=.env scripts/token-teste.js",
     "test": "jest",
     "test:int": "jest --config jest.int.json --runInBand"
