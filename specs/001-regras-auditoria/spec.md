@@ -53,6 +53,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — O prazo da E8 conta a partir da data de corte, em dias corridos.
 - 2026-12-18 — SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
 - 2026-12-19 — Ligação do estorno com a fatura original (E6): pelo número do documento. O estorno pertence às faturas do mesmo `nr_doc_miro` e do mesmo contrato. É E6 quando o documento não tem fatura, ou quando os estornos somados passam das faturas somadas. Leitura adotada do dado de origem, que não traz referência explícita.
+- 2026-12-20 — Pendências: movimento com boletim e sem preço da LPU vigente na data de execução não vira exceção. É gravado como pendência (motivo SEM_PRECO_VIGENTE) e listado numa lista própria, `GET /pendencias`, sem gravidade e sem aprovar ou rejeitar. Reauditar o contrato remove a pendência quando o preço passa a existir.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -67,6 +68,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 | Estorno dentro do documento | doc 5001: FATURA R$ 10.000 e ESTORNO R$ 3.000 | sem exceção | ligação pelo documento |
 | Estorno sem fatura no documento | doc 5002: só ESTORNO R$ 500 | exceção E6 | ligação pelo documento |
 | Estorno maior que a fatura | doc 5003: FATURA R$ 1.000 e ESTORNO R$ 1.500 | exceção E6 | ligação pelo documento |
+| Sem preço vigente | boletim executado em 05/01, LPU começando em 01/02, fatura de R$ 100 por m² | nenhuma exceção E1 ou E4; uma pendência SEM_PRECO_VIGENTE em `GET /pendencias` | pendências em lista própria |
 | Categoria sem regra própria | categoria nova sem configuração | usa meta de 98% e desconto proporcional | regra padrão |
 
 ## Propostas da IA, não validadas

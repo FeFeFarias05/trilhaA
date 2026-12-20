@@ -197,3 +197,23 @@ Testes unitários: `npm test`. Testes de integração: `npm run test:int` com o 
 - [ ] **Step 3: Implementar o seed.** Cria categorias LIMP, ELET (meta 95) e VIGI (prazo 60), os 12 contratos nas tabelas de origem com as datas `DD/MM/YYYY`, os eventos de IA de C-006 (`SUGERIDO`, com trecho literal) e C-007 (corte, `APROVADO`, `aprovadoPor` `seed`), os textos jurídicos e os anexos; chama `ingerir()` e `auditar` para todos os contratos. As 3 regionais (Sul, Nordeste, Sudeste) são as de `seed.md`. Alterar o CMD do `Dockerfile` para `["sh", "-c", "npx prisma migrate deploy && node dist/seed/main && node dist/main"]`. Descrever no `README.md` os 12 contratos e como consultar `GET /excecoes`.
 - [ ] **Step 4: Verificar.** `npm test` e `npm run test:int` passam. A partir de um clone limpo, `cp .env.example .env && docker compose up --build`: a API fica saudável, `GET /excecoes` responde com a lista ordenada por gravidade e `docker compose down -v` limpa tudo. Anexar a saída bruta ao relatório.
 - [ ] **Step 5: Commit** `feat: add seed with twelve audit contracts`.
+
+## Task 11: Pendências persistidas e listadas
+
+**Files:**
+- Modify: `prisma/schema.prisma`, `src/excecoes/auditoria.service.ts`, `src/excecoes/excecoes.controller.ts`, `src/seed/dados.ts`, `src/seed/acceptance.int-spec.ts`, `README.md`, `specs/001-regras-auditoria/seed.md` (já atualizado)
+- Create: `prisma/migrations/*_pendencia/`, `src/excecoes/dto/listar-pendencias.dto.ts` (ou reuso do DTO de listagem de exceções), testes ao lado do código
+
+**Interfaces:**
+- Consumes: `AuditoriaService.auditar` (as pendências já saem em `resultado.pendencias`), DTOs de validação com `PADRAO_CODIGO`.
+- Produces: modelo `Pendencia` (`id`, `cdContrato`, `idMovimento`, `motivo` enum `MotivoPendencia { SEM_PRECO_VIGENTE }`, único em `idMovimento` + `motivo`, `@@schema("auditoria")`); `AuditoriaService.listarPendencias(filtro: { cdContrato?: string; cdRegional?: string })`; rota `GET /pendencias?cdContrato=&cdRegional=` devolvendo itens `{ id, cdContrato, idMovimento, nrDocMiro, linha, idBoletimRef, motivo }`, ordenados por `cdContrato`, `idMovimento`, com `take: 500`.
+
+- [ ] **Step 1: Escrever os testes.**
+  - Integração: movimento com boletim e sem preço vigente grava uma `Pendencia` e nenhuma exceção E1 ou E4; reauditar duas vezes não duplica; criar o preço vigente e reauditar remove a pendência; contratos e movimentos de outro contrato não são tocados.
+  - Integração: `listarPendencias` filtra por `cdContrato` e por `cdRegional` (pela relação com o contrato) e respeita a ordem.
+  - Controller: `GET /pendencias?cdRegional=a%20b` responde 400; filtros válidos são repassados; parâmetro desconhecido responde 400.
+  - Aceitação: o seed ganha o contrato C-013 (LIMP, Sul) com um boletim executado em 05/01/2026, LPU começando em 01/02/2026, uma fatura de R$ 100 por m²; resultado: nenhuma exceção e uma pendência `SEM_PRECO_VIGENTE`. Os conjuntos de exceções dos contratos C-001 a C-012 e a contagem total de exceções (12) não mudam; a idempotência do seed continua valendo com 13 contratos (ajustar o guarda do seed para o novo total).
+- [ ] **Step 2: Ver falhar.** `npm test` e `npm run test:int`.
+- [ ] **Step 3: Implementar.** Migração e modelo; `persistir` grava e apaga pendências na mesma transação e sob o mesmo lock de auditoria; novo método de listagem e rota; seed e README (documentar `GET /pendencias`).
+- [ ] **Step 4: Verificar.** `npx prisma validate`, `npx tsc --noEmit`, `npm test`, `npm run test:int` passam; a partir de um estado limpo no Docker, `GET /excecoes` continua com as 12 exceções por código e `GET /pendencias` devolve 1 item (C-013); anexar a saída bruta ao relatório.
+- [ ] **Step 5: Commit** `feat: persist and list pending items without a valid price`.
