@@ -3,7 +3,8 @@ import { Prisma } from '@prisma/client';
 import { AuditoriaService } from './auditoria.service';
 import { ListarExcecoesDto } from './dto/listar-excecoes.dto';
 
-const dinheiro = (v: Prisma.Decimal | null): string | null => (v ? v.toFixed(2) : null);
+const dinheiro = (v: Prisma.Decimal | null): string | null =>
+  v === null ? null : v.decimalPlaces() <= 2 ? v.toFixed(2) : v.toString();
 
 @Controller()
 export class ExcecoesController {

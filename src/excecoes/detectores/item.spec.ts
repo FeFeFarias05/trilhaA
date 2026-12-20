@@ -61,12 +61,26 @@ describe('E1 detectarPrecoDivergente', () => {
     expect(e?.gravidade).toBe('MEDIA');
     expect(e?.sentido).toBe('A_MAIOR');
     expect(e?.diferenca?.equals(1)).toBe(true);
-    expect(e?.memoria.entradas.vlUnitarioCobrado).toBe('101.00');
-    expect(e?.memoria.entradas.precoVigente).toBe('100.00');
+    expect(e?.memoria.entradas.vlUnitarioCobrado).toBe('101');
+    expect(e?.memoria.entradas.precoVigente).toBe('100');
   });
 
   it('cobrado igual', () => {
     expect(detectarPrecoDivergente(ctx({ cobrado: 100 }))).toBeNull();
+  });
+
+  it('decimais de escala diferente e valor igual não geram E1', () => {
+    expect(detectarPrecoDivergente(ctx({ cobrado: '100.0', preco: '100.00' }))).toBeNull();
+  });
+
+  it('preserva quatro casas decimais', () => {
+    const e = detectarPrecoDivergente(ctx({ cobrado: '10.1239', preco: '10.1234' }));
+    expect(e?.sentido).toBe('A_MAIOR');
+    expect(e?.valorCobrado?.toString()).toBe('10.1239');
+    expect(e?.valorDevido?.toString()).toBe('10.1234');
+    expect(e?.diferenca?.toString()).toBe('0.0005');
+    expect(e?.memoria.entradas.vlUnitarioCobrado).toBe('10.1239');
+    expect(e?.memoria.entradas.precoVigente).toBe('10.1234');
   });
 
   it('cobrado abaixo da LPU', () => {
@@ -119,6 +133,13 @@ describe('E4 detectarSlaAbaixoMeta', () => {
     expect(detectarSlaAbaixoMeta(ctx({ sla: 100 }))).toBeNull();
   });
 
+  it('quantidade medida zero com total diferente de zero', () => {
+    const e = detectarSlaAbaixoMeta(ctx({ sla: 93, qtdMedida: 0, total: 10000 }));
+    expect(e?.sentido).toBe('A_MAIOR');
+    expect(e?.valorDevido?.equals(0)).toBe(true);
+    expect(e?.diferenca?.equals(10000)).toBe(true);
+  });
+
   it('sem preço vigente, sem boletim ou estorno', () => {
     expect(detectarSlaAbaixoMeta(ctx({ sla: 93, preco: null }))).toBeNull();
     expect(detectarSlaAbaixoMeta(ctx({ sla: 93, boletim: false }))).toBeNull();
@@ -133,6 +154,16 @@ describe('E7 detectarQuantidadeAcimaMedido', () => {
     expect(e?.gravidade).toBe('ALTA');
     expect(e?.memoria.entradas.qtdFaturada).toBe('120');
     expect(e?.memoria.entradas.qtdMedida).toBe('100');
+  });
+
+  it('quantidade medida zero com faturamento positivo', () => {
+    const e = detectarQuantidadeAcimaMedido(ctx({ qtdFaturada: 5, qtdMedida: 0 }));
+    expect(e?.codigo).toBe('E7');
+    expect(e?.memoria.entradas.qtdMedida).toBe('0');
+  });
+
+  it('faturado igual ao medido com escalas diferentes', () => {
+    expect(detectarQuantidadeAcimaMedido(ctx({ qtdFaturada: '100.0', qtdMedida: '100.00' }))).toBeNull();
   });
 
   it('faturado igual ao medido', () => {

@@ -27,20 +27,19 @@ export function detectarPrecoDivergente(ctx: ContextoMovimento): ExcecaoDetectad
   const { movimento, boletim, precoVigente } = ctx;
   if (movimento.tpMovimento !== 'FATURA' || !boletim || !precoVigente) return null;
   const cobrado = movimento.vlUnitarioCobrado;
-  if (cobrado.equals(precoVigente)) return null;
   const diferenca = cobrado.minus(precoVigente).abs();
   return comparar('E1', ctx, cobrado, precoVigente, {
     regra: 'Preço unitário cobrado diferente do preço da LPU vigente na data de execução',
     entradas: {
-      vlUnitarioCobrado: cobrado.toFixed(2),
-      precoVigente: precoVigente.toFixed(2),
+      vlUnitarioCobrado: cobrado.toString(),
+      precoVigente: precoVigente.toString(),
     },
     passos: [
-      `Preço unitário cobrado: ${cobrado.toFixed(2)}`,
-      `Preço vigente da LPU: ${precoVigente.toFixed(2)}`,
-      `Diferença absoluta: ${diferenca.toFixed(2)}`,
+      `Preço unitário cobrado: ${cobrado.toString()}`,
+      `Preço vigente da LPU: ${precoVigente.toString()}`,
+      `Diferença absoluta: ${diferenca.toString()}`,
     ],
-    resultado: `Preço unitário cobrado ${cobrado.gt(precoVigente) ? 'acima' : 'abaixo'} da LPU em ${diferenca.toFixed(2)}`,
+    resultado: `Preço unitário cobrado ${cobrado.gt(precoVigente) ? 'acima' : 'abaixo'} da LPU em ${diferenca.toString()}`,
   });
 }
 
@@ -55,7 +54,7 @@ export function detectarSlaAbaixoMeta(ctx: ContextoMovimento): ExcecaoDetectada 
     regra: 'Valor cobrado diferente do valor devido após desconto proporcional por SLA abaixo da meta',
     entradas: {
       qtdMedida: boletim.qtdMedida.toString(),
-      precoVigente: precoVigente.toFixed(2),
+      precoVigente: precoVigente.toString(),
       pctSlaAtingido: boletim.pctSlaAtingido.toString(),
       slaMetaPct: regras.slaMetaPct.toString(),
       valorDevidoExato: exato.toString(),
@@ -63,7 +62,7 @@ export function detectarSlaAbaixoMeta(ctx: ContextoMovimento): ExcecaoDetectada 
       vlTotalMovimento: cobrado.toFixed(2),
     },
     passos: [
-      `Base: ${boletim.qtdMedida.toString()} x ${precoVigente.toFixed(2)} = ${base.toString()}`,
+      `Base: ${boletim.qtdMedida.toString()} x ${precoVigente.toString()} = ${base.toString()}`,
       `Valor devido exato com SLA ${boletim.pctSlaAtingido.toString()} e meta ${regras.slaMetaPct.toString()}: ${exato.toString()}`,
       `Valor devido arredondado em centavos: ${arredondado.toFixed(2)}`,
       `Valor cobrado no movimento: ${cobrado.toFixed(2)}`,
