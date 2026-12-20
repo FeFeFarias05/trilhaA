@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  Matches,
   MinLength,
   Max,
   Min,
@@ -34,6 +35,9 @@ export class EnvVars {
   @IsString()
   @IsNotEmpty()
   GEMINI_API_KEY?: string;
+
+  @Matches(/^[a-z0-9][a-z0-9.-]{0,59}$/)
+  GEMINI_MODEL: string = 'gemini-3.5-flash-lite';
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvVars {

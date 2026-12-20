@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, TipoMovimento } from '@prisma/client';
 import { parseDataOrigem } from '../dominio/data-origem';
+import { marcarPendentes } from '../extracao/extracao.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const TIPOS_MOVIMENTO: string[] = Object.values(TipoMovimento);
@@ -32,6 +33,7 @@ export class IngestaoService {
   private async ingerirEm(tx: Prisma.TransactionClient): Promise<void> {
     await this.contratos(tx);
     await this.documentos(tx);
+    await marcarPendentes(tx);
     await this.precos(tx);
     await this.medicoes(tx);
     await this.movimentos(tx);

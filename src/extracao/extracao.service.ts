@@ -1,0 +1,178 @@
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { EnvVars } from '../config/env.validation';
+import { PrismaService } from '../prisma/prisma.service';
+import { conferir } from './conferir';
+import { extrairComGemini } from './gemini';
+import { lerPadroes, ORIGEM_MOCK } from './leitor-de-padroes';
+import { mascarar } from './mascarar';
+import { FalhaExtracao, Sugestao } from './sugestao';
+
+export interface ConfigExtracao {
+  modo: 'mock' | 'real';
+  chave?: string;
+  modelo: string;
+  esperasMs: number[];
+}
+
+export const configDoAmbiente = (config: ConfigService<EnvVars, true>): ConfigExtracao => ({
+  modo: config.get('GEMINI_MODE', { infer: true }),
+  chave: config.get('GEMINI_API_KEY', { infer: true }),
+  modelo: config.get('GEMINI_MODEL', { infer: true }),
+  esperasMs: [2000, 4000],
+});
+
+const hash = (texto: string): string => createHash('sha256').update(texto).digest('hex');
+
+export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<void> {
+  const documentos = await tx.documentoGed.findMany({
+    where: { conteudoTexto: { not: null } },
+    select: { idAnexo: true, conteudoTexto: true, extracao: { select: { hashTexto: true } } },
+  });
+  for (const d of documentos) {
+    const texto = d.conteudoTexto?.trim();
+    if (!texto) continue;
+    const novo = hash(texto);
+    if (d.extracao?.hashTexto === novo) continue;
+    const pendente = { hashTexto: novo, status: 'PENDENTE' as const, tentativas: 0, erro: null, sugeridos: 0, descartes: {} };
+    await tx.extracaoDocumento.upsert({
+      where: { idAnexo: d.idAnexo },
+      create: { idAnexo: d.idAnexo, ...pendente },
+      update: pendente,
+    });
+  }
+}
+
+@Injectable()
+export class ExtracaoService {
+  private readonly logger = new Logger(ExtracaoService.name);
+  private rodando = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigExtracao,
+  ) {}
+
+  get origem(): string {
+    return this.config.modo === 'real' ? this.config.modelo : ORIGEM_MOCK;
+  }
+
+  async liberarPresos(): Promise<void> {
+    await this.prisma.extracaoDocumento.updateMany({ where: { status: 'PROCESSANDO' }, data: { status: 'PENDENTE' } });
+  }
+
+  async processarPendentes(): Promise<void> {
+    if (this.rodando) return;
+    this.rodando = true;
+    try {
+      for (let id = await this.reservar(); id; id = await this.reservar()) await this.processar(id);
+    } finally {
+      this.rodando = false;
+    }
+  }
+
+  async falhas(regional?: string) {
+    const linhas = await this.prisma.extracaoDocumento.findMany({
+      where: { status: 'FALHOU', ...(regional !== undefined && { documento: { contrato: { cdRegional: regional } } }) },
+      include: { documento: { include: { contrato: { select: { cdRegional: true } } } } },
+      orderBy: { idAnexo: 'asc' },
+    });
+    return linhas.map((l) => ({
+      idAnexo: l.idAnexo,
+      cdContrato: l.documento.cdContrato,
+      cdRegional: l.documento.contrato.cdRegional,
+      nmArquivo: l.documento.nmArquivo,
+      tentativas: l.tentativas,
+      erro: l.erro,
+      atualizadoEm: l.atualizadoEm,
+    }));
+  }
+
+  async tentarDeNovo(idAnexo: string, regional?: string) {
+    const existe = await this.prisma.extracaoDocumento.findFirst({
+      where: { idAnexo, ...(regional !== undefined && { documento: { contrato: { cdRegional: regional } } }) },
+      select: { idAnexo: true },
+    });
+    if (!existe) throw new NotFoundException('documento não encontrado');
+    const { count } = await this.prisma.extracaoDocumento.updateMany({
+      where: { idAnexo, status: 'FALHOU' },
+      data: { status: 'PENDENTE', tentativas: 0, erro: null },
+    });
+    if (count === 0) throw new ConflictException('o documento não está com falha');
+    void this.processarPendentes();
+    return { idAnexo, status: 'PENDENTE' as const };
+  }
+
+  private async reservar(): Promise<string | null> {
+    for (;;) {
+      const proximo = await this.prisma.extracaoDocumento.findFirst({
+        where: { status: 'PENDENTE' },
+        orderBy: { atualizadoEm: 'asc' },
+        select: { idAnexo: true },
+      });
+      if (!proximo) return null;
+      const { count } = await this.prisma.extracaoDocumento.updateMany({
+        where: { idAnexo: proximo.idAnexo, status: 'PENDENTE' },
+        data: { status: 'PROCESSANDO' },
+      });
+      if (count === 1) return proximo.idAnexo;
+    }
+  }
+
+  private async extrair(texto: string): Promise<Sugestao[]> {
+    if (this.config.modo !== 'real') return lerPadroes(texto);
+    return extrairComGemini(this.config.chave ?? '', this.config.modelo, texto);
+  }
+
+  private async processar(idAnexo: string): Promise<void> {
+    const documento = await this.prisma.documentoGed.findUniqueOrThrow({ where: { idAnexo } });
+    const texto = mascarar(documento.conteudoTexto ?? '');
+    let sugestoes: Sugestao[] | null = null;
+    let codigo = 'DESCONHECIDO';
+    let tentativas = 0;
+    while (sugestoes === null && tentativas < this.config.esperasMs.length + 1) {
+      if (tentativas > 0) await esperar(this.config.esperasMs[tentativas - 1]);
+      tentativas += 1;
+      try {
+        sugestoes = await this.extrair(texto);
+      } catch (erro) {
+        codigo = erro instanceof FalhaExtracao ? erro.codigo : 'DESCONHECIDO';
+      }
+    }
+    if (sugestoes === null) {
+      this.logger.warn(`extração de ${idAnexo} falhou: ${codigo}`);
+      await this.prisma.extracaoDocumento.update({
+        where: { idAnexo },
+        data: { status: 'FALHOU', tentativas, erro: codigo, modelo: this.origem },
+      });
+      return;
+    }
+    const encontradas = sugestoes;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${documento.cdContrato}))`;
+      const existentes = await tx.eventoContratual.findMany({ where: { cdContrato: documento.cdContrato } });
+      const { aceitas, descartes } = conferir(encontradas, texto, existentes);
+      await tx.eventoContratual.createMany({
+        data: aceitas.map((s) => ({
+          cdContrato: documento.cdContrato,
+          idAnexo,
+          tipo: s.tipo,
+          dtInicio: s.dtInicio ? new Date(`${s.dtInicio}T00:00:00.000Z`) : null,
+          dtFim: s.dtFim ? new Date(`${s.dtFim}T00:00:00.000Z`) : null,
+          valor: s.valor,
+          origem: 'IA' as const,
+          status: 'SUGERIDO' as const,
+          origemExtracao: this.origem,
+          trechoLiteral: s.trecho,
+        })),
+      });
+      await tx.extracaoDocumento.update({
+        where: { idAnexo },
+        data: { status: 'EXTRAIDO', tentativas, erro: null, sugeridos: aceitas.length, descartes, modelo: this.origem },
+      });
+    });
+  }
+}

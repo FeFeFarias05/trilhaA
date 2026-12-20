@@ -13,7 +13,7 @@ flowchart LR
   A -.->|só sugere| G[Gemini]
 ```
 
-**Estado.** Já implementados: ingestão, vigência, saldo, os 8 detectores, a Strategy por categoria, o JWT e o papel de banco somente leitura. Ainda são desenho: o pipeline do Gemini (fila, hash, `GEMINI_MODE`) e a topologia no GCP; hoje tudo roda em `docker compose`.
+**Estado.** Já implementados: ingestão, vigência, saldo, os 8 detectores, a Strategy por categoria, o JWT, o papel de banco somente leitura e o pipeline de extração (hash, fila com tentativas, conferências da resposta, `GEMINI_MODE` e aprovação humana). Localmente, a fila é uma tabela processada dentro da API, no lugar do Cloud Tasks. A topologia no GCP continua sendo desenho; hoje tudo roda em `docker compose`.
 
 Princípios:
 
