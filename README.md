@@ -34,16 +34,19 @@ O provisionamento (`src/prisma/provisionar-papeis.ts`, `npm run db:papeis` depoi
 Todas as rotas, exceto `GET /health`, exigem `Authorization: Bearer <jwt>` assinado com `JWT_SECRET` em HS256 (outros algoritmos são rejeitados). Claims esperadas:
 
 - `sub`: identificador do usuário (texto não vazio).
+- `iss`: emissor, exatamente `trilha-bff` (obrigatório).
+- `aud`: audiência, exatamente `trilha-a-api` (obrigatória).
+- `iat`: emissão em segundos Unix (obrigatório). A idade máxima do token é de 2 horas contando do `iat`, mesmo que o `exp` seja maior.
 - `exp`: expiração em segundos Unix (obrigatória).
 - `papel`: `AUDITOR` ou `GESTOR`.
 - `regional`: obrigatória e não vazia para `AUDITOR` (igual ao `cdRegional` dos contratos, por exemplo `Sul`); ignorada para `GESTOR`.
 
-Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
+O BFF precisa emitir `iss`, `aud` e `iat`; tokens antigos, sem esses claims, deixam de valer. Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
 
 - `AUDITOR` enxerga só a própria regional em `GET /excecoes` e `GET /pendencias`; enviar `cdRegional` responde 400. Só ele usa `POST /auditoria/:cdContrato`, e contrato de outra regional responde 404 (igual a contrato inexistente).
 - `GESTOR` lê todas as regionais, com `cdRegional` como filtro opcional, e recebe 403 em `POST /auditoria/:cdContrato`.
 
-Gerar um token de teste válido por 2 horas (lê `JWT_SECRET` do `.env`):
+Gerar um token de teste válido por 2 horas, já com `iss`, `aud` e `iat` (lê `JWT_SECRET` do `.env`):
 
 ```bash
 npm run token:teste -- AUDITOR Sul

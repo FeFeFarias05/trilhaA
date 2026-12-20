@@ -70,6 +70,21 @@ describe('autenticação por JWT', () => {
     expect((await chamar(assinarToken(semExp, SEGREDO))).status).toBe(401);
   });
 
+  it.each([
+    ['iss ausente', { iss: undefined }],
+    ['iss errado', { iss: 'outro' }],
+    ['aud ausente', { aud: undefined }],
+    ['aud errado', { aud: 'outra-api' }],
+    ['iat ausente', { iat: undefined }],
+    ['iat com mais de 2 horas e exp no futuro', { iat: agora() - 7260, exp: agora() + 3600 }],
+  ])('responde 401 com %s', async (_nome, extra) => {
+    expect((await chamar(assinarToken({ ...valido, ...extra }, SEGREDO))).status).toBe(401);
+  });
+
+  it('aceita iat de pouco menos de 2 horas', async () => {
+    expect((await chamar(assinarToken({ ...valido, iat: agora() - 7100 }, SEGREDO))).status).toBe(200);
+  });
+
   it('rejeita alg none e HS512', async () => {
     expect((await chamar(assinarToken(valido, SEGREDO, 'none'))).status).toBe(401);
     expect((await chamar(assinarToken(valido, SEGREDO, 'HS512'))).status).toBe(401);

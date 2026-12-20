@@ -11,6 +11,9 @@ const payload = {
   sub: `teste-${papel.toLowerCase()}`,
   papel,
   ...(papel === 'AUDITOR' && { regional }),
+  iss: 'trilha-bff',
+  aud: 'trilha-a-api',
+  iat: Math.floor(Date.now() / 1000),
   exp: Math.floor(Date.now() / 1000) + 7200,
 };
 const corpo = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(payload)}`;

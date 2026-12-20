@@ -49,3 +49,4 @@ Este repositório expõe a API consumida pelo repositório `trilhaB`.
 - Antes de abrir merge para `develop`: rodar os agentes `code-reviewer` e `security-privacy-reviewer`.
 - Consultar as skills `owasp`, `lgpd` e `revisor` ao tocar em autenticação, dados pessoais, IA ou cálculo.
 - Segredos só em `.env`, nunca versionados.
+- A memória de cálculo contém apenas números, datas, códigos e identificadores internos; nunca CPF, CNPJ, nome de pessoa ou de fornecedor, e-mail ou telefone. Vale para todo detector novo.

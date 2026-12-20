@@ -2,6 +2,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SaldoService } from '../saldo/saldo.service';
 import { RegistroDetectores } from '../excecoes/registro-detectores';
 import { AuditoriaService } from '../excecoes/auditoria.service';
+import { contemDadoPessoal } from '../excecoes/privacidade';
 import { executarSeed } from './seed';
 
 describe('Seed dos 13 contratos', () => {
@@ -175,6 +176,19 @@ describe('Seed dos 13 contratos', () => {
     expect(pendencias.map((p) => [p.movimento.nrDocMiro, p.motivo])).toEqual([['MIRO-C013-01', 'SEM_PRECO_VIGENTE']]);
     expect(await prisma.excecao.count()).toBe(12);
     expect(await prisma.pendencia.count()).toBe(1);
+  });
+
+  it('memória de cálculo de exceções e pendências não contém dado pessoal', async () => {
+    const excecoesGeradas = await auditoria.listar({});
+    const pendenciasGeradas = await auditoria.listarPendencias({});
+    expect(excecoesGeradas).toHaveLength(12);
+    expect(pendenciasGeradas).toHaveLength(1);
+    for (const e of excecoesGeradas) {
+      expect(contemDadoPessoal(JSON.stringify(e.memoriaCalculo))).toBe(false);
+    }
+    for (const p of pendenciasGeradas) {
+      expect(contemDadoPessoal(JSON.stringify(p))).toBe(false);
+    }
   });
 
   it('eventos de IA de C-006, C-007 e C-008 citam o anexo e o trecho literal', async () => {
