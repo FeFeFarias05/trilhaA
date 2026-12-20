@@ -41,10 +41,12 @@ Todas as rotas, exceto `GET /health`, exigem `Authorization: Bearer <jwt>` assin
 - `papel`: `AUDITOR` ou `GESTOR`.
 - `regional`: obrigatória e não vazia para `AUDITOR` (igual ao `cdRegional` dos contratos, por exemplo `Sul`); ignorada para `GESTOR`.
 
-O BFF precisa emitir `iss`, `aud` e `iat`; tokens antigos, sem esses claims, deixam de valer. Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
+O BFF precisa emitir `iss`, `aud` e `iat`; tokens antigos, sem esses claims, deixam de valer. Enquanto o BFF da trilhaB não emitir esses claims (próxima tarefa), uma stack da trilhaB construída contra esta trilhaA responde 401 em toda chamada. `iat` mais de 60 segundos no futuro também responde 401. Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
 
 - `AUDITOR` enxerga só a própria regional em `GET /excecoes` e `GET /pendencias`; enviar `cdRegional` responde 400. Só ele usa `POST /auditoria/:cdContrato`, e contrato de outra regional responde 404 (igual a contrato inexistente).
 - `GESTOR` lê todas as regionais, com `cdRegional` como filtro opcional, e recebe 403 em `POST /auditoria/:cdContrato`.
+
+Dados pessoais que a verificação de privacidade da memória de cálculo intencionalmente não sinaliza: números soltos de 8 a 10 dígitos sem DDD nem hífen (conflitam com identificadores internos) e telefones sem hífen, DDD ou prefixo `55`.
 
 Gerar um token de teste válido por 2 horas, já com `iss`, `aud` e `iat` (lê `JWT_SECRET` do `.env`):
 

@@ -76,6 +76,7 @@ describe('autenticação por JWT', () => {
     ['aud ausente', { aud: undefined }],
     ['aud errado', { aud: 'outra-api' }],
     ['iat ausente', { iat: undefined }],
+    ['iat no futuro', { iat: agora() + 3600, exp: agora() + 7200 }],
     ['iat com mais de 2 horas e exp no futuro', { iat: agora() - 7260, exp: agora() + 3600 }],
   ])('responde 401 com %s', async (_nome, extra) => {
     expect((await chamar(assinarToken({ ...valido, ...extra }, SEGREDO))).status).toBe(401);
