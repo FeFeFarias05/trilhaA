@@ -22,7 +22,9 @@ describe('WorkspaceService com o seed', () => {
     await prisma.saldoContrato.deleteMany();
     await prisma.medicao.deleteMany();
     await prisma.precoLpu.deleteMany();
+    await prisma.decisaoSugestao.deleteMany();
     await prisma.eventoContratual.deleteMany();
+    await prisma.extracaoDocumento.deleteMany();
     await prisma.clausula.deleteMany();
     await prisma.documentoGed.deleteMany();
     await prisma.contrato.deleteMany();
@@ -99,7 +101,7 @@ describe('WorkspaceService com o seed', () => {
     const sugerido = await prisma.eventoContratual.findFirstOrThrow({
       where: { cdContrato: 'C-006', origem: 'IA', status: 'SUGERIDO' },
     });
-    await prisma.eventoContratual.update({ where: { id: sugerido.id }, data: { status: 'APROVADO', aprovadoPor: 'teste' } });
+    await prisma.eventoContratual.update({ where: { id: sugerido.id }, data: { status: 'APROVADO', decididoPor: 'teste' } });
     await auditoria.auditar('C-006');
     const w = await servico.montar(await idDe('C-006', 'E2'));
     expect(w.clausula?.tipo).toBe('SUSPENSAO');

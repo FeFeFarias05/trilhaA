@@ -20,7 +20,9 @@ describe('AuditoriaService', () => {
     await prisma.saldoContrato.deleteMany();
     await prisma.medicao.deleteMany();
     await prisma.precoLpu.deleteMany();
+    await prisma.decisaoSugestao.deleteMany();
     await prisma.eventoContratual.deleteMany();
+    await prisma.extracaoDocumento.deleteMany();
     await prisma.clausula.deleteMany();
     await prisma.documentoGed.deleteMany();
     await prisma.contrato.deleteMany();

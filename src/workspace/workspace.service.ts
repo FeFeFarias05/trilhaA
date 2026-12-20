@@ -40,7 +40,7 @@ export class WorkspaceService {
 
     const [eventos, precos, clausulas] = await Promise.all([
       this.prisma.eventoContratual.findMany({
-        where: { cdContrato: contrato.cdContrato },
+        where: { cdContrato: contrato.cdContrato, status: { not: 'OBSOLETO' } },
         include: { documento: { select: { nmArquivo: true } } },
         orderBy: [{ id: 'asc' }],
       }),

@@ -18,7 +18,9 @@ describe('Seed dos 13 contratos', () => {
     await prisma.saldoContrato.deleteMany();
     await prisma.medicao.deleteMany();
     await prisma.precoLpu.deleteMany();
+    await prisma.decisaoSugestao.deleteMany();
     await prisma.eventoContratual.deleteMany();
+    await prisma.extracaoDocumento.deleteMany();
     await prisma.clausula.deleteMany();
     await prisma.documentoGed.deleteMany();
     await prisma.contrato.deleteMany();
@@ -198,7 +200,7 @@ describe('Seed dos 13 contratos', () => {
       include: { documento: true },
       orderBy: { cdContrato: 'asc' },
     });
-    expect(eventos.map((e) => [e.cdContrato, e.tipo, e.status, e.aprovadoPor])).toEqual([
+    expect(eventos.map((e) => [e.cdContrato, e.tipo, e.status, e.decididoPor])).toEqual([
       ['C-006', 'SUSPENSAO', 'SUGERIDO', null],
       ['C-007', 'ENCERRAMENTO_ANTECIPADO', 'APROVADO', 'seed'],
       ['C-008', 'ENCERRAMENTO_ANTECIPADO', 'APROVADO', 'seed'],
@@ -230,7 +232,7 @@ describe('Seed dos 13 contratos', () => {
     });
     await prisma.eventoContratual.update({
       where: { id: sugerido.id },
-      data: { status: 'APROVADO', aprovadoPor: 'teste' },
+      data: { status: 'APROVADO', decididoPor: 'teste' },
     });
     await auditoria.auditar('C-006');
     expect(await rotulos('C-006')).toEqual(['MIRO-C006-02/1:E2']);

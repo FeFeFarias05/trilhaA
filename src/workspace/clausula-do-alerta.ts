@@ -9,7 +9,7 @@ export interface ClausulaFonte {
 
 export interface EventoFonte {
   tipo: 'ADITIVO_FINANCEIRO' | 'PRORROGACAO' | 'SUSPENSAO' | 'ENCERRAMENTO_ANTECIPADO';
-  status: 'SUGERIDO' | 'APROVADO' | 'REJEITADO';
+  status: 'SUGERIDO' | 'APROVADO' | 'REJEITADO' | 'OBSOLETO';
   dtInicio: Date | null;
   dtFim: Date | null;
   trechoLiteral: string | null;

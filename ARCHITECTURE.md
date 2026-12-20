@@ -13,7 +13,7 @@ flowchart LR
   A -.->|só sugere| G[Gemini]
 ```
 
-**Estado.** Já implementados: ingestão, vigência, saldo, os 8 detectores, a Strategy por categoria, o JWT e o papel de banco somente leitura. Ainda são desenho: o pipeline do Gemini (fila, hash, `GEMINI_MODE`) e a topologia no GCP; hoje tudo roda em `docker compose`.
+**Estado.** Já implementados: ingestão, vigência, saldo, os 8 detectores, a Strategy por categoria, o JWT, o papel de banco somente leitura e o pipeline de extração (hash, fila com tentativas, conferências da resposta, `GEMINI_MODE` e aprovação humana). Localmente, a fila é uma tabela processada dentro da API, no lugar do Cloud Tasks. A topologia no GCP continua sendo desenho; hoje tudo roda em `docker compose`.
 
 Princípios:
 
@@ -54,7 +54,11 @@ flowchart LR
 | Região | `southamerica-east1` (São Paulo) | Dados contratuais ficam no Brasil (LGPD) e a latência para os usuários é menor. |
 | Observabilidade | Cloud Logging + Error Reporting | Logs estruturados, sem dados pessoais. Alertas para erro 5xx e para a fila de falhas do Cloud Tasks. |
 
-**Resiliência com a IA.** O Gemini fica fora do caminho crítico: se ele estiver fora do ar ou lento, exceções, saldo e vigência continuam saindo normalmente, e só os eventos extraídos de texto esperam na fila. A resposta do modelo é validada contra um esquema JSON antes de gravar. Resposta inválida conta como falha da tarefa e é tentada de novo. Com `GEMINI_MODE=mock` no `.env`, a API usa respostas fixas, para rodar e testar sem chave.
+**Resiliência com a IA.** O Gemini fica fora do caminho crítico: se ele estiver fora do ar ou lento, exceções, saldo e vigência continuam saindo normalmente, e só os eventos extraídos de texto esperam na fila. A resposta do modelo é lida com esquema JSON fixo e passa pelas conferências determinísticas antes de virar sugestão; o que não passa é descartado e contado. Com `GEMINI_MODE=mock`, a API usa um leitor de padrões de texto, para rodar e testar sem chave.
+
+**Qual Gemini.** Localmente, o modo real chama a API do Google AI Studio com chave (`GEMINI_API_KEY`), para que qualquer pessoa rode a demonstração só com uma chave. No plano gratuito do AI Studio, o Google pode usar o conteúdo enviado para melhorar os produtos dele; por isso o plano gratuito serve só para os contratos fictícios do seed. Com dados reais, a extração usa a Vertex AI (dados fora do treino e região `southamerica-east1`) ou, no mínimo, o AI Studio com cobrança ativa. Em qualquer caso, CPF, CNPJ, e-mail, CEP e telefone são mascarados antes do envio; nomes e endereços por extenso não são (exigiriam reconhecimento de nomes).
+
+**Retenção.** Trechos literais, sugestões (inclusive rejeitadas e obsoletas), decisões e comentários são trilha de auditoria: ficam enquanto o contrato puder ser auditado. Proposta: 5 anos depois do fim do contrato, prazo a confirmar com o jurídico. Depois disso, apagam-se os textos livres (trecho e comentário) e ficam só números, datas, códigos e quem decidiu. A limpeza automática ainda não existe. Quando existir, roda como tarefa separada da API (no GCP, um Cloud Run Job agendado), com um papel de banco próprio que só pode apagar o texto do trecho e do comentário depois do prazo e registra o que apagou; a API continua sem poder alterar o histórico.
 
 ## 3. DER: modelagem própria vs. tabelas de origem
 

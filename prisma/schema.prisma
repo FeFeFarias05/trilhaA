@@ -24,10 +24,20 @@ enum OrigemEvento {
   @@schema("auditoria")
 }
 
+enum AcaoSugestao {
+  APROVAR
+  REJEITAR
+  REABRIR
+  OBSOLETAR
+
+  @@schema("auditoria")
+}
+
 enum StatusEvento {
   SUGERIDO
   APROVADO
   REJEITADO
+  OBSOLETO
 
   @@schema("auditoria")
 }
@@ -144,6 +154,42 @@ model Contrato {
   @@schema("auditoria")
 }
 
+enum MotivoRejeicaoSugestao {
+  DATA_ERRADA
+  TIPO_ERRADO
+  NAO_E_EVENTO
+  TRECHO_NAO_SUSTENTA
+  OUTRO
+
+  @@schema("auditoria")
+}
+
+enum StatusExtracao {
+  PENDENTE
+  PROCESSANDO
+  EXTRAIDO
+  FALHOU
+
+  @@schema("auditoria")
+}
+
+model ExtracaoDocumento {
+  idAnexo      String         @id @map("id_anexo")
+  hashTexto    String         @map("hash_texto")
+  status       StatusExtracao
+  tentativas   Int            @default(0)
+  erro         String?
+  sugeridos    Int            @default(0)
+  descartes    Json           @default("{}")
+  modelo       String?
+  atualizadoEm DateTime       @default(now()) @updatedAt @map("atualizado_em")
+  documento    DocumentoGed   @relation(fields: [idAnexo], references: [idAnexo])
+
+  @@index([status])
+  @@map("extracao_documento")
+  @@schema("auditoria")
+}
+
 model DocumentoGed {
   idAnexo       String             @id @map("id_anexo")
   cdContrato    String             @map("cd_contrato")
@@ -154,25 +200,32 @@ model DocumentoGed {
   contrato      Contrato           @relation(fields: [cdContrato], references: [cdContrato])
   eventos       EventoContratual[]
   clausulas     Clausula[]
+  extracao      ExtracaoDocumento?
 
   @@map("documento_ged")
   @@schema("auditoria")
 }
 
 model EventoContratual {
-  id            Int           @id @default(autoincrement())
-  cdContrato    String        @map("cd_contrato")
-  idAnexo       String?       @map("id_anexo")
-  tipo          TipoEvento
-  dtInicio      DateTime?     @map("dt_inicio") @db.Date
-  dtFim         DateTime?     @map("dt_fim") @db.Date
-  valor         Decimal?      @db.Decimal(18, 2)
-  origem        OrigemEvento
-  status        StatusEvento
-  aprovadoPor   String?       @map("aprovado_por")
-  trechoLiteral String?       @map("trecho_literal")
-  contrato      Contrato      @relation(fields: [cdContrato], references: [cdContrato])
-  documento     DocumentoGed? @relation(fields: [idAnexo], references: [idAnexo])
+  id                Int                     @id @default(autoincrement())
+  cdContrato        String                  @map("cd_contrato")
+  idAnexo           String?                 @map("id_anexo")
+  tipo              TipoEvento
+  dtInicio          DateTime?               @map("dt_inicio") @db.Date
+  dtFim             DateTime?               @map("dt_fim") @db.Date
+  valor             Decimal?                @db.Decimal(18, 2)
+  origem            OrigemEvento
+  status            StatusEvento
+  decididoPor       String?                 @map("decidido_por")
+  dtDecisao         DateTime?               @map("dt_decisao")
+  motivoRejeicao    MotivoRejeicaoSugestao? @map("motivo_rejeicao")
+  comentarioDecisao String?                 @map("comentario_decisao")
+  origemExtracao    String?                 @map("origem_extracao")
+  trechoLiteral     String?                 @map("trecho_literal")
+  contrato          Contrato                @relation(fields: [cdContrato], references: [cdContrato])
+  documento         DocumentoGed?           @relation(fields: [idAnexo], references: [idAnexo])
+
+  decisoes DecisaoSugestao[]
 
   @@map("evento_contratual")
   @@schema("auditoria")
@@ -300,6 +353,21 @@ model DecisaoExcecao {
   excecao    Excecao         @relation(fields: [idExcecao], references: [id], onUpdate: Restrict)
 
   @@map("decisao_excecao")
+  @@schema("auditoria")
+}
+
+model DecisaoSugestao {
+  id         Int                     @id @default(autoincrement())
+  idEvento   Int                     @map("id_evento")
+  decisor    String
+  decisao    AcaoSugestao
+  motivo     MotivoRejeicaoSugestao?
+  comentario String?
+  dtDecisao  DateTime                @default(now()) @map("dt_decisao")
+  evento     EventoContratual        @relation(fields: [idEvento], references: [id], onUpdate: Restrict)
+
+  @@index([idEvento])
+  @@map("decisao_sugestao")
   @@schema("auditoria")
 }
 

@@ -1,4 +1,11 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { EnvVars } from '../config/env.validation';
+import { configDoAmbiente, ExtracaoService } from '../extracao/extracao.service';
+import { ExtracaoWorker } from '../extracao/extracao.worker';
+import { PrismaService } from '../prisma/prisma.service';
+import { SugestoesController } from '../sugestoes/sugestoes.controller';
+import { SugestoesService } from '../sugestoes/sugestoes.service';
 import { SaldoModule } from '../saldo/saldo.module';
 import { DecisoesService } from '../decisoes/decisoes.service';
 import { WorkspaceService } from '../workspace/workspace.service';
@@ -8,8 +15,21 @@ import { RegistroDetectores } from './registro-detectores';
 
 @Module({
   imports: [SaldoModule],
-  controllers: [ExcecoesController],
-  providers: [AuditoriaService, DecisoesService, WorkspaceService, RegistroDetectores],
+  controllers: [ExcecoesController, SugestoesController],
+  providers: [
+    AuditoriaService,
+    DecisoesService,
+    WorkspaceService,
+    RegistroDetectores,
+    SugestoesService,
+    ExtracaoWorker,
+    {
+      provide: ExtracaoService,
+      inject: [PrismaService, ConfigService],
+      useFactory: (prisma: PrismaService, config: ConfigService<EnvVars, true>) =>
+        new ExtracaoService(prisma, configDoAmbiente(config)),
+    },
+  ],
   exports: [RegistroDetectores],
 })
 export class ExcecoesModule {}

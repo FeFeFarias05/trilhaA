@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { parseDataOrigem } from '../dominio/data-origem';
 import { RegistroDetectores } from '../excecoes/registro-detectores';
 import { AuditoriaService } from '../excecoes/auditoria.service';
+import { ExtracaoService } from '../extracao/extracao.service';
 import { IngestaoService } from '../ingestao/ingestao.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SaldoService } from '../saldo/saldo.service';
@@ -117,8 +118,32 @@ async function semearClausulas(prisma: PrismaService): Promise<void> {
   });
 }
 
+async function extrairComMock(prisma: PrismaService): Promise<void> {
+  await new ExtracaoService(prisma, { modo: 'mock', modelo: 'mock', esperasMs: [0, 0] }).processarPendentes();
+}
+
+async function aprovarDecisoesAntigas(prisma: PrismaService): Promise<void> {
+  for (const c of CONTRATOS) {
+    if (c.eventoIa?.status !== 'APROVADO') continue;
+    const pendentes = await prisma.eventoContratual.findMany({
+      where: { cdContrato: c.cdContrato, origem: 'IA', tipo: c.eventoIa.tipo, status: 'SUGERIDO' },
+      select: { id: true },
+    });
+    for (const { id } of pendentes) {
+      await prisma.$transaction([
+        prisma.eventoContratual.update({
+          where: { id },
+          data: { status: 'APROVADO', decididoPor: 'seed', dtDecisao: new Date() },
+        }),
+        prisma.decisaoSugestao.create({ data: { idEvento: id, decisor: 'seed', decisao: 'APROVAR' } }),
+      ]);
+    }
+  }
+}
+
 export async function executarSeed(prisma: PrismaService): Promise<void> {
   if ((await prisma.saldoContrato.count()) >= CONTRATOS.length) {
+    await new IngestaoService(prisma).ingerir();
     await semearClausulas(prisma);
     logger.log('Origem já populada, seed ignorado');
     return;
@@ -133,27 +158,9 @@ export async function executarSeed(prisma: PrismaService): Promise<void> {
   await inserirOrigem(prisma);
   await new IngestaoService(prisma).ingerir();
 
-  for (const c of CONTRATOS) {
-    if (!c.eventoIa || !c.anexo) continue;
-    const existente = await prisma.eventoContratual.count({ where: { cdContrato: c.cdContrato, origem: 'IA' } });
-    if (existente > 0) continue;
-    const e = c.eventoIa;
-    await prisma.eventoContratual.create({
-      data: {
-        cdContrato: c.cdContrato,
-        idAnexo: c.anexo.idAnexo,
-        tipo: e.tipo,
-        dtInicio: e.dtInicio ? parseDataOrigem(e.dtInicio) : null,
-        dtFim: parseDataOrigem(e.dtFim),
-        origem: 'IA',
-        status: e.status,
-        aprovadoPor: e.status === 'APROVADO' ? 'seed' : null,
-        trechoLiteral: e.trecho,
-      },
-    });
-  }
-
   await semearClausulas(prisma);
+  await extrairComMock(prisma);
+  await aprovarDecisoesAntigas(prisma);
   const auditoria = new AuditoriaService(prisma, new SaldoService(prisma), new RegistroDetectores());
   for (const c of CONTRATOS) await auditoria.auditar(c.cdContrato);
   logger.log(`Seed concluído: ${CONTRATOS.length} contratos auditados`);

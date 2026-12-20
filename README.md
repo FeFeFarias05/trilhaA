@@ -183,6 +183,34 @@ Motivos: `PRECO_NEGOCIADO_FORA_DA_LPU`, `MEDICAO_CORRIGIDA_EM_CAMPO`, `ADITIVO_N
 
 As cláusulas ficam na tabela `clausula`, com o trecho literal do documento de contrato do GED. O seed cria um documento de contrato e as cláusulas de prazo, preço, SLA e teto para cada contrato; num ambiente real, elas viriam da extração por IA aprovada por um humano. Um banco semeado antes desta versão ganha as cláusulas ao subir de novo, mas os preços antigos não ganham `nrAditivoOrigem`: para ver a cláusula do aditivo de reajuste, recrie o volume (`docker compose down -v`).
 
+## Extração de eventos com IA
+
+Os documentos do GED viram sugestões de eventos (suspensão, prorrogação, encerramento antecipado e aditivo de valor) que só passam a valer depois que um auditor aprova.
+
+- **Fila.** A ingestão calcula o hash SHA-256 do texto de cada documento. Texto novo ou alterado vira `PENDENTE` em `extracao_documento`; texto igual não é extraído de novo. Quando o texto muda, as sugestões daquele documento ainda pendentes viram `OBSOLETO`, saem da lista e da linha do tempo e ganham no histórico uma linha `OBSOLETAR` do decisor "sistema"; aprovadas e rejeitadas não mudam. Um processador dentro da API pega um pendente por vez (a cada 10 s e ao subir), tenta até 3 vezes (espera 2 s e depois 4 s) e, se não conseguir, marca `FALHOU`.
+- **Modo.** `GEMINI_MODE=mock` usa um leitor de padrões de texto, sem chave. `GEMINI_MODE=real` chama o Gemini (`GEMINI_MODEL`, padrão `gemini-3.5-flash-lite`) com resposta em JSON de esquema fixo. CPF, CNPJ, e-mail, CEP e telefone do texto são mascarados antes do envio. Cada sugestão grava a origem (`mock: leitor de padrões` ou o modelo).
+- **Conferências.** Toda resposta, real ou mock, passa por seis conferências antes de virar sugestão: formato do esquema; datas válidas e em ordem; trecho literal presente no documento; uma palavra do tipo no trecho (suspens…, prorrog…, encerr… ou rescis…, acrésc…); datas e valores escritos no próprio trecho; e não repetir um evento que o contrato já tem. A sugestão que falha é descartada e contada em `descartes` do documento.
+- **Ver a extração incremental.** Insira um termo em `origem.tb_anexos_ged` (por exemplo, com o texto "Ficam suspensos os serviços de 01/05/2026 a 05/05/2026.") e reinicie a `a-api`: a ingestão roda em toda subida, e a sugestão aparece em `GET /sugestoes`.
+
+| Rota | Quem | Efeito |
+|------|------|--------|
+| `GET /sugestoes?situacao=PENDENTE\|DECIDIDA` | AUDITOR da regional, GESTOR | Sugestões esperando decisão (padrão) ou já aprovadas/rejeitadas, com trecho, arquivo e origem |
+| `GET /sugestoes/:id/decisoes` | AUDITOR da regional, GESTOR | `{ id, cdRegional, status, decisoes }`: histórico de decisões, reaberturas e obsolescência |
+| `POST /sugestoes/:id/decisao` | AUDITOR da regional | `{ acao: APROVAR }` aprova e refaz a auditoria do contrato; `{ acao: REJEITAR, motivo, comentario? }` rejeita; `{ acao: REABRIR, comentario }` (10 a 500 caracteres) volta para `SUGERIDO` e, se estava aprovada, refaz a auditoria |
+| `GET /extracao/falhas` | AUDITOR da regional, GESTOR | Documentos com `FALHOU`, tentativas e código do erro |
+| `POST /extracao/documentos/:idAnexo/tentar-de-novo` | AUDITOR da regional | `FALHOU` volta a `PENDENTE` |
+
+| Situação | Resposta |
+|----------|----------|
+| Rejeitar sem motivo, ou aprovar com motivo | 400 |
+| Ação que não vale para o status atual (decidir duas vezes, reabrir o que não foi decidido) | 409 |
+| Reabrir sem justificativa de 10 a 500 caracteres | 400 |
+| Sugestão ou documento de outra regional | 404 |
+| GESTOR tentando decidir | 403 |
+| Tentar de novo em documento que não falhou | 409 |
+
+Motivos de rejeição: `DATA_ERRADA`, `TIPO_ERRADO`, `NAO_E_EVENTO`, `TRECHO_NAO_SUSTENTA`, `OUTRO`. Cada decisão e reabertura vira uma linha em `decisao_sugestao`, que a API só pode inserir; um trigger no banco impede mudar uma decisão já tomada por outro caminho que não seja reabrir. O log guarda só o id do documento e o código do erro, nunca o texto.
+
 ## Hooks do git
 
 ```bash

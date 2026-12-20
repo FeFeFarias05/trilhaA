@@ -10,6 +10,7 @@ async function bootstrap(): Promise<void> {
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
   );
   const config = app.get(ConfigService<EnvVars, true>);
+  app.enableShutdownHooks();
   await app.listen(config.get('PORT', { infer: true }));
 }
 

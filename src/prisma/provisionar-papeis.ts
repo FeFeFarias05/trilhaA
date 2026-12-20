@@ -28,6 +28,7 @@ export async function provisionarPapeis(prisma: PrismaClient, senha: string | un
     await tx.$executeRaw`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA auditoria TO trilha_app`;
     await tx.$executeRaw`GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA auditoria TO trilha_app`;
     await tx.$executeRaw`REVOKE UPDATE, DELETE, TRUNCATE ON auditoria.decisao_excecao FROM trilha_app`;
+    await tx.$executeRaw`REVOKE UPDATE, DELETE, TRUNCATE ON auditoria.decisao_sugestao FROM trilha_app`;
     await tx.$executeRaw`ALTER DEFAULT PRIVILEGES IN SCHEMA auditoria GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO trilha_app`;
     await tx.$executeRaw`ALTER DEFAULT PRIVILEGES IN SCHEMA auditoria GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO trilha_app`;
   });
