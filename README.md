@@ -24,6 +24,12 @@ Verificação: http://localhost:3001/health
 npm test
 ```
 
+Testes de integração (exigem o banco no ar: `docker compose up -d db`, com `DATABASE_URL` apontando para `localhost:5432`):
+
+```bash
+npm run test:int
+```
+
 ## Hooks do git
 
 ```bash
