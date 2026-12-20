@@ -58,6 +58,8 @@ flowchart LR
 
 **Qual Gemini.** Localmente, o modo real chama a API do Google AI Studio com chave (`GEMINI_API_KEY`), para que qualquer pessoa rode a demonstração só com uma chave. No plano gratuito do AI Studio, o Google pode usar o conteúdo enviado para melhorar os produtos dele; por isso o plano gratuito serve só para os contratos fictícios do seed. Com dados reais, a extração usa a Vertex AI (dados fora do treino e região `southamerica-east1`) ou, no mínimo, o AI Studio com cobrança ativa. Em qualquer caso, CPF, CNPJ, e-mail, CEP e telefone são mascarados antes do envio; nomes e endereços por extenso não são (exigiriam reconhecimento de nomes).
 
+**Retenção.** Trechos literais, sugestões (inclusive rejeitadas e obsoletas), decisões e comentários são trilha de auditoria: ficam enquanto o contrato puder ser auditado. Proposta: 5 anos depois do fim do contrato, prazo a confirmar com o jurídico. Depois disso, apagam-se os textos livres (trecho e comentário) e ficam só números, datas, códigos e quem decidiu. A limpeza automática ainda não existe; quando existir, será a única exceção controlada ao bloqueio de alteração das decisões.
+
 ## 3. DER: modelagem própria vs. tabelas de origem
 
 ```mermaid
