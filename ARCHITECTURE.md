@@ -56,7 +56,7 @@ flowchart LR
 
 **Resiliência com a IA.** O Gemini fica fora do caminho crítico: se ele estiver fora do ar ou lento, exceções, saldo e vigência continuam saindo normalmente, e só os eventos extraídos de texto esperam na fila. A resposta do modelo é lida com esquema JSON fixo e passa pelas conferências determinísticas antes de virar sugestão; o que não passa é descartado e contado. Com `GEMINI_MODE=mock`, a API usa um leitor de padrões de texto, para rodar e testar sem chave.
 
-**Qual Gemini.** Localmente, o modo real chama a API do Google AI Studio com chave (`GEMINI_API_KEY`), para que qualquer pessoa rode a demonstração só com uma chave. No plano gratuito do AI Studio, o Google pode usar o conteúdo enviado para melhorar os produtos dele; por isso o plano gratuito serve só para os contratos fictícios do seed. Com dados reais, a extração usa a Vertex AI (dados fora do treino e região `southamerica-east1`) ou, no mínimo, o AI Studio com cobrança ativa. Em qualquer caso, CPF, CNPJ, e-mail e telefone são mascarados antes do envio.
+**Qual Gemini.** Localmente, o modo real chama a API do Google AI Studio com chave (`GEMINI_API_KEY`), para que qualquer pessoa rode a demonstração só com uma chave. No plano gratuito do AI Studio, o Google pode usar o conteúdo enviado para melhorar os produtos dele; por isso o plano gratuito serve só para os contratos fictícios do seed. Com dados reais, a extração usa a Vertex AI (dados fora do treino e região `southamerica-east1`) ou, no mínimo, o AI Studio com cobrança ativa. Em qualquer caso, CPF, CNPJ, e-mail, CEP e telefone são mascarados antes do envio; nomes e endereços por extenso não são (exigiriam reconhecimento de nomes).
 
 ## 3. DER: modelagem própria vs. tabelas de origem
 

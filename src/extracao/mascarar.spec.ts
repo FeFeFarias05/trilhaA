@@ -8,6 +8,9 @@ describe('mascarar', () => {
     ['contato fulano.tal@empresa.com.br', 'contato [E-MAIL]'],
     ['fone (51) 99876-5432', 'fone [TELEFONE]'],
     ['fone 3212-3456', 'fone [TELEFONE]'],
+    ['fone +55 51 99876-5432', 'fone [TELEFONE]'],
+    ['fone 99876 5432', 'fone [TELEFONE]'],
+    ['CEP 90010-150', 'CEP [CEP]'],
   ])('%s', (entrada, esperado) => {
     expect(mascarar(entrada)).toBe(esperado);
   });

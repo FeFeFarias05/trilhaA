@@ -29,7 +29,7 @@ O PDF pede, na trilha A, "extração incremental com Gemini (configurável via .
 
 ### Extração
 
-- `GEMINI_MODE=real`: chamada HTTP ao Gemini (`generateContent`), modelo em `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`), 30 s por tentativa, resposta em JSON com esquema fixo: lista de eventos com tipo (`SUSPENSAO`, `PRORROGACAO`, `ENCERRAMENTO_ANTECIPADO`, `ADITIVO_FINANCEIRO`), datas, valor e trecho literal. Antes de enviar, CPF, CNPJ, e-mail e telefone do texto viram `[CPF]`, `[CNPJ]`, `[E-MAIL]` e `[TELEFONE]`, como na minuta da trilhaB; a conferência do trecho usa esse mesmo texto mascarado.
+- `GEMINI_MODE=real`: chamada HTTP ao Gemini (`generateContent`), modelo em `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`), 30 s por tentativa, resposta em JSON com esquema fixo: lista de eventos com tipo (`SUSPENSAO`, `PRORROGACAO`, `ENCERRAMENTO_ANTECIPADO`, `ADITIVO_FINANCEIRO`), datas, valor e trecho literal. Antes de enviar, CPF, CNPJ, e-mail, CEP e telefone (inclusive com +55 ou com espaço no lugar do hífen) do texto viram `[CPF]`, `[CNPJ]`, `[E-MAIL]`, `[CEP]` e `[TELEFONE]`, como na minuta da trilhaB; a conferência do trecho usa esse mesmo texto mascarado.
 - `GEMINI_MODE=mock`: leitor de padrões, um por tipo de evento, que devolve a mesma lista no mesmo formato. Documento sem padrão conhecido devolve lista vazia.
 - Toda resposta passa pelas mesmas conferências, nesta ordem; a sugestão que falha numa delas é descartada e contada no documento:
   1. formato do esquema (resposta inteira fora do formato conta como falha da tentativa);
