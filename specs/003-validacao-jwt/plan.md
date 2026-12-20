@@ -1,6 +1,6 @@
 # Plano 003 — Validação de JWT na trilhaA
 
-Status: rascunho, aguardando aprovação.
+Status: aprovada.
 
 - `@nestjs/jwt` para validar. `src/auth/`: `JwtAuthGuard` global (decorator `@Publico()` para `/health`), `PapelGuard` com `@Papeis(...)`, tipo `UsuarioAutenticado { sub; papel; regional: string | null }` e função `escopoDaRegional(usuario, filtro?)`, a mesma regra do BFF (auditor: regional do token; gestor: filtro opcional).
 - Variável `JWT_SECRET` validada em `src/config` (mínimo de 32); no `docker-compose.yml` e no `.env.example`.

@@ -1,6 +1,6 @@
 # Spec 003 — Validação de JWT e isolamento por regional na API
 
-Status: rascunho, aguardando aprovação.
+Status: aprovada.
 
 ## Por quê
 
