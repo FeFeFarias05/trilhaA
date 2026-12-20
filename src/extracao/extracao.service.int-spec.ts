@@ -417,4 +417,16 @@ describe('extração de eventos e sugestões com o seed', () => {
     expect(atuais).toHaveLength(1);
     expect(atuais[0].id).not.toBe(antiga.id);
   });
+
+  it('sugestão obsoleta não pode ser aprovada nem reaberta', async () => {
+    const obsoleta = await prisma.eventoContratual.findFirstOrThrow({
+      where: { idAnexo: 'GED-C-010-T1', status: 'OBSOLETO' },
+    });
+    await expect(sugestoes.decidir(obsoleta.id, { acao: 'APROVAR' }, 'u3', 'Nordeste')).rejects.toThrow(
+      'não é possível aprovar uma sugestão obsoleta',
+    );
+    await expect(
+      sugestoes.decidir(obsoleta.id, { acao: 'REABRIR', comentario: 'quero reabrir esta' }, 'u3', 'Nordeste'),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
 });

@@ -14,6 +14,13 @@ const DESTINO: Record<DecidirSugestaoDto['acao'], { de: StatusEvento[]; para: St
   REABRIR: { de: ['APROVADO', 'REJEITADO'], para: 'SUGERIDO' },
 };
 
+const NOME_DO_STATUS: Record<StatusEvento, string> = {
+  SUGERIDO: 'pendente',
+  APROVADO: 'aprovada',
+  REJEITADO: 'rejeitada',
+  OBSOLETO: 'obsoleta',
+};
+
 const dia = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
 
 const naoEncontrada = () => new NotFoundException('sugestão não encontrada');
@@ -95,9 +102,11 @@ export class SugestoesService {
       });
       const regra = DESTINO[pedido.acao];
       if (!regra.de.includes(atual))
-        throw new ConflictException(`não é possível ${pedido.acao.toLowerCase()} uma sugestão ${atual.toLowerCase()}`);
+        throw new ConflictException(
+          `não é possível ${pedido.acao.toLowerCase()} uma sugestão ${NOME_DO_STATUS[atual]}`,
+        );
       const reabrindo = pedido.acao === 'REABRIR';
-      await tx.eventoContratual.updateMany({
+      const { count } = await tx.eventoContratual.updateMany({
         where: { id, status: atual },
         data: {
           status: regra.para,
@@ -107,6 +116,7 @@ export class SugestoesService {
           comentarioDecisao: reabrindo ? null : comentario,
         },
       });
+      if (count === 0) throw new ConflictException('a sugestão mudou durante a decisão');
       await tx.decisaoSugestao.create({
         data: { idEvento: id, decisor, decisao: pedido.acao, motivo: pedido.motivo ?? null, comentario },
       });

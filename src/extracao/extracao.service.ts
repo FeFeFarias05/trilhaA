@@ -27,9 +27,16 @@ export const configDoAmbiente = (config: ConfigService<EnvVars, true>): ConfigEx
 
 const PRAZO_DA_RESERVA_MS = 5 * 60 * 1000;
 
-const repetir = (codigo: string): boolean => !/^HTTP_4\d\d$/.test(codigo) || codigo === 'HTTP_429';
+const repetir = (codigo: string): boolean =>
+  !/^HTTP_4\d\d$/.test(codigo) || codigo === 'HTTP_408' || codigo === 'HTTP_429';
 
 class ReservaPerdida extends Error {}
+
+interface Reserva {
+  idAnexo: string;
+  hashTexto: string;
+  status: 'PROCESSANDO';
+}
 
 const hash = (texto: string): string => createHash('sha256').update(texto).digest('hex');
 
@@ -38,6 +45,7 @@ export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<voi
     where: { conteudoTexto: { not: null } },
     select: {
       idAnexo: true,
+      cdContrato: true,
       conteudoTexto: true,
       extracao: { select: { hashTexto: true } },
     },
@@ -55,6 +63,7 @@ export async function marcarPendentes(tx: Prisma.TransactionClient): Promise<voi
       sugeridos: 0,
       descartes: {},
     };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${d.cdContrato}))`;
     await tx.eventoContratual.updateMany({
       where: { idAnexo: d.idAnexo, origem: 'IA', status: 'SUGERIDO' },
       data: { status: 'OBSOLETO' },
@@ -95,7 +104,7 @@ export class ExtracaoService {
     if (this.rodando) return;
     this.rodando = true;
     try {
-      for (let id = await this.reservar(); id; id = await this.reservar()) await this.processar(id);
+      for (let r = await this.reservar(); r; r = await this.reservar()) await this.processar(r);
     } finally {
       this.rodando = false;
     }
@@ -147,19 +156,19 @@ export class ExtracaoService {
     return { idAnexo, status: 'PENDENTE' as const };
   }
 
-  private async reservar(): Promise<string | null> {
+  private async reservar(): Promise<Reserva | null> {
     for (;;) {
       const proximo = await this.prisma.extracaoDocumento.findFirst({
         where: { status: 'PENDENTE' },
         orderBy: { atualizadoEm: 'asc' },
-        select: { idAnexo: true },
+        select: { idAnexo: true, hashTexto: true },
       });
       if (!proximo) return null;
       const { count } = await this.prisma.extracaoDocumento.updateMany({
-        where: { idAnexo: proximo.idAnexo, status: 'PENDENTE' },
+        where: { ...proximo, status: 'PENDENTE' },
         data: { status: 'PROCESSANDO' },
       });
-      if (count === 1) return proximo.idAnexo;
+      if (count === 1) return { ...proximo, status: 'PROCESSANDO' };
     }
   }
 
@@ -168,14 +177,15 @@ export class ExtracaoService {
     return extrairComGemini(this.config.chave ?? '', this.config.modelo, texto);
   }
 
-  private async processar(idAnexo: string): Promise<void> {
-    const { hashTexto } = await this.prisma.extracaoDocumento.findUniqueOrThrow({ where: { idAnexo } });
-    const reserva = { idAnexo, status: 'PROCESSANDO' as const, hashTexto };
+  private async processar(reserva: Reserva): Promise<void> {
+    const { idAnexo } = reserva;
     try {
       await this.extrairDocumento(idAnexo, reserva);
     } catch (erro) {
       if (erro instanceof ReservaPerdida) return;
-      this.logger.error(`extração de ${idAnexo} falhou: INTERNO`);
+      this.logger.error(
+        `extração de ${idAnexo} falhou: INTERNO (${erro instanceof Error ? erro.name : 'desconhecido'})`,
+      );
       await this.prisma.extracaoDocumento.updateMany({
         where: reserva,
         data: { status: 'FALHOU', erro: 'INTERNO' },
@@ -183,10 +193,7 @@ export class ExtracaoService {
     }
   }
 
-  private async extrairDocumento(
-    idAnexo: string,
-    reserva: { idAnexo: string; status: 'PROCESSANDO'; hashTexto: string },
-  ): Promise<void> {
+  private async extrairDocumento(idAnexo: string, reserva: Reserva): Promise<void> {
     const documento = await this.prisma.documentoGed.findUniqueOrThrow({
       where: { idAnexo },
     });

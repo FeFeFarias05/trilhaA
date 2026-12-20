@@ -11,7 +11,8 @@ export const INSTRUCAO =
   'ENCERRAMENTO_ANTECIPADO: dtFim é a data de corte; dtInicio e valor nulos. ' +
   'ADITIVO_FINANCEIRO: valor é o acréscimo ao valor do contrato; datas nulas, salvo se o texto der a data de início do acréscimo. ' +
   'Datas no formato AAAA-MM-DD; valor com ponto decimal e sem separador de milhar, por exemplo 20000.00. ' +
-  'O campo trecho deve ser a frase copiada exatamente do documento, sem alterar nenhum caractere, contendo as datas e o valor do evento. ' +
+  'O campo trecho deve ser a frase copiada exatamente do documento, sem alterar nenhum caractere, contendo as datas e o valor do evento, ' +
+  'a palavra que indica o evento (suspensão, prorrogação, encerramento ou rescisão, acréscimo) e, quando houver valor, o valor escrito com R$. ' +
   'Não invente: se o documento não tiver nenhum desses eventos, devolva a lista vazia.';
 
 const ESQUEMA = {
@@ -85,7 +86,7 @@ export async function extrairComGemini(chave: string, modelo: string, texto: str
             role: 'user',
             parts: [
               {
-                text: `<<<DOCUMENTO\n${texto.replaceAll('DOCUMENTO>>>', '')}\nDOCUMENTO>>>`,
+                text: `<<<DOCUMENTO\n${texto.replace(/<<<\s*DOCUMENTO|DOCUMENTO\s*>>>/gi, '')}\nDOCUMENTO>>>`,
               },
             ],
           },
