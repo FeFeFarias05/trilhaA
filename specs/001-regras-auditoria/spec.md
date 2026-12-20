@@ -19,7 +19,7 @@ Entram no escopo as 8 exceções abaixo (as 6 iniciais, mais E7 e E8 criadas na 
 | E3 | ESTOURO_SALDO | total faturado menos estornado passa o teto inicial somado aos aditivos |
 | E4 | SLA_ABAIXO_META | `pct_sla_atingido` menor que a meta (padrão 98%) sem deflator aplicado na fatura |
 | E5 | FATURA_SEM_BOLETIM | `id_boletim_ref` nulo |
-| E6 | ESTORNO_INCONSISTENTE | estorno sem fatura original, ou maior que o valor faturado |
+| E6 | ESTORNO_INCONSISTENTE | estorno sem fatura original no mesmo `nr_doc_miro` e contrato, ou estornos do documento somando mais que as faturas do documento |
 | E7 | QUANTIDADE_ACIMA_DO_MEDIDO | `qtd_faturada` maior que `qtd_medida` do boletim referenciado |
 | E8 | FATURA_RESIDUAL_FORA_DO_PRAZO | contrato com encerramento antecipado e `dt_emissao_nf` posterior à data de corte somada ao prazo máximo de faturamento residual |
 
@@ -52,6 +52,7 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 - 2026-12-18 — Arredondamento: dinheiro é decimal exato, nunca ponto flutuante. Só o valor devido de cada item, depois do desconto de SLA, é fechado em centavos com meio para cima. As demais contas não arredondam. A memória de cálculo mostra o valor exato e o arredondado. A regra de arredondamento é configurável por categoria, e o padrão é meio para cima.
 - 2026-12-18 — O prazo da E8 conta a partir da data de corte, em dias corridos.
 - 2026-12-18 — SLA acima da meta não gera acréscimo: o fator do desconto nunca passa de 1.
+- 2026-12-19 — Ligação do estorno com a fatura original (E6): pelo número do documento. O estorno pertence às faturas do mesmo `nr_doc_miro` e do mesmo contrato. É E6 quando o documento não tem fatura, ou quando os estornos somados passam das faturas somadas. Leitura adotada do dado de origem, que não traz referência explícita.
 - 2026-12-18 — Severidade: cada tipo de exceção tem uma gravidade fixa (alta, média ou baixa), e a lista vem ordenada da mais grave para a menos grave.
 
 ## Casos de uso validados
@@ -63,6 +64,9 @@ Suspensões, datas de corte e aditivos aparecem em texto livre (`ds_obs_juridica
 | Cobrança a menor | valor devido R$ 9.489,80, fatura R$ 9.000,00 | exceção, sentido "a menor", diferença de R$ 489,80 | dois sentidos |
 | SLA exatamente na meta | SLA 98,00%, meta 98%, fatura igual ao valor sem desconto | sem desconto, sem exceção E4 | igual ou acima da meta não desconta |
 | Estouro por ordem de emissão | teto R$ 120.000; NF A (serviço de fevereiro, emitida em abril) R$ 70.000; NF B (serviço de março, emitida em março) R$ 60.000 | NF B consome R$ 60.000 primeiro; NF A estoura o teto em R$ 10.000 e recebe E3 | saldo por data de emissão |
+| Estorno dentro do documento | doc 5001: FATURA R$ 10.000 e ESTORNO R$ 3.000 | sem exceção | ligação pelo documento |
+| Estorno sem fatura no documento | doc 5002: só ESTORNO R$ 500 | exceção E6 | ligação pelo documento |
+| Estorno maior que a fatura | doc 5003: FATURA R$ 1.000 e ESTORNO R$ 1.500 | exceção E6 | ligação pelo documento |
 | Categoria sem regra própria | categoria nova sem configuração | usa meta de 98% e desconto proporcional | regra padrão |
 
 ## Propostas da IA, não validadas
