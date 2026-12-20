@@ -25,7 +25,6 @@ services:
         condition: service_healthy
     ports:
       - "3001:3001"
-    command: sh -c "npx prisma migrate deploy && node dist/main"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3001/health"]
       interval: 10s
