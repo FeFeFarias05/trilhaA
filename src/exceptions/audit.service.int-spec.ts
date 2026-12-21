@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BalanceService } from '../balance/balance.service';
 import { DetectorRegistry } from './detector-registry';
 import { AuditService } from './audit.service';
+import { lockContracts } from '../prisma/locks';
 
 const utc = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
 
@@ -274,6 +275,48 @@ describe('AuditService', () => {
     await invoice('D1', 'B1', 12);
     await Promise.all(Array.from({ length: 5 }, () => service.audit('C1')));
     expect(await persisted()).toHaveLength(2);
+  });
+
+  const holdLock = async () => {
+    let release = (): void => undefined;
+    const released = new Promise<void>((r) => (release = r));
+    let acquired = (): void => undefined;
+    const locked = new Promise<void>((r) => (acquired = r));
+    const done = prisma.$transaction(
+      async (tx) => {
+        await lockContracts(tx, ['C1']);
+        acquired();
+        await released;
+      },
+      { timeout: 15000 },
+    );
+    await locked;
+    return { release, done };
+  };
+
+  it('auditoria que esperava a trava lê o estado gravado depois, sem sobrescrever o mais novo', async () => {
+    await invoice('D1', 'B1', 12);
+    const lock = await holdLock();
+    const first = service.audit('C1');
+    await new Promise((r) => setTimeout(r, 200));
+    await prisma.contractEvent.create({
+      data: { contractCode: 'C1', type: 'FINANCIAL_ADDENDUM', amount: 50, source: 'AI', status: 'APPROVED' },
+    });
+    const second = service.audit('C1');
+    lock.release();
+    await lock.done;
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.exceptions.map((e) => e.code)).toEqual(['E1']);
+    expect(b.exceptions.map((e) => e.code)).toEqual(['E1']);
+    expect((await persisted()).map((l) => l.code)).toEqual(['E1']);
+  });
+
+  it('duas faturas que juntas passam o teto: só uma consome e a outra gera E3', async () => {
+    await invoice('D1', 'B1', 6);
+    const second = await invoice('D2', 'B1', 6);
+    await Promise.all([service.audit('C1'), service.audit('C1')]);
+    const e3 = (await persisted()).filter((l) => l.code === 'E3');
+    expect(e3.map((l) => l.movementId)).toEqual([second.id]);
   });
 
   it('lista com filtro regional pela relação e ordem por gravidade, movimento e código', async () => {

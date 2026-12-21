@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { resolveRules } from '../domain/category-rules';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockContracts, withRetry } from '../prisma/locks';
 import { BalanceService } from '../balance/balance.service';
 import { cutoffDate } from '../term/term';
 import { currentPrice } from '../term/price';
@@ -25,8 +26,15 @@ export class AuditService {
     private readonly registry: DetectorRegistry,
   ) {}
 
-  async audit(contractCode: string, region?: string): Promise<AuditResult> {
-    const contract = await this.prisma.contract.findUnique({
+  audit(contractCode: string, region?: string): Promise<AuditResult> {
+    return withRetry(() =>
+      this.prisma.$transaction((tx) => this.auditIn(tx, contractCode, region), { timeout: 30000, maxWait: 10000 }),
+    );
+  }
+
+  async auditIn(tx: Prisma.TransactionClient, contractCode: string, region?: string): Promise<AuditResult> {
+    await lockContracts(tx, [contractCode]);
+    const contract = await tx.contract.findUnique({
       where: { contractCode },
       include: { category: true },
     });
@@ -35,12 +43,12 @@ export class AuditService {
     }
     const rules = resolveRules(contract.category);
     const [events, prices, measurements, movements] = await Promise.all([
-      this.prisma.contractEvent.findMany({ where: { contractCode, status: 'APPROVED' } }),
-      this.prisma.lpuPrice.findMany({ where: { contractCode } }),
-      this.prisma.measurement.findMany({ where: { contractCode } }),
-      this.prisma.invoiceMovement.findMany({ where: { contractCode } }),
+      tx.contractEvent.findMany({ where: { contractCode, status: 'APPROVED' } }),
+      tx.lpuPrice.findMany({ where: { contractCode } }),
+      tx.measurement.findMany({ where: { contractCode } }),
+      tx.invoiceMovement.findMany({ where: { contractCode } }),
     ]);
-    const { totalCeiling, entries } = await this.balance.consolidate(contractCode);
+    const { totalCeiling, entries } = await this.balance.consolidate(contractCode, tx);
 
     const termWindow = { startDate: contract.startDate, originalEndDate: contract.originalEndDate, events };
     const cutoff = cutoffDate(events);
@@ -64,66 +72,61 @@ export class AuditService {
       this.registry.detectorsFor(contract.categoryCode),
     );
 
-    await this.persist(contractCode, exceptions, pendingItems);
+    await this.persist(tx, contractCode, exceptions, pendingItems);
     return { exceptions, pendingItems };
   }
 
-  private persist(
+  private async persist(
+    tx: Prisma.TransactionClient,
     contractCode: string,
     exceptions: DetectedException[],
     pendingItems: AuditResult['pendingItems'],
   ): Promise<void> {
     const detected = new Map(exceptions.map((e) => [key(e.movementId, e.code), e]));
-    return this.prisma.$transaction(
-      async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${contractCode}))`;
-        const existingEvents = await tx.exception.findMany({ where: { contractCode } });
-        const byKey = new Map(existingEvents.map((e) => [key(e.movementId, e.code), e]));
+    const existingEvents = await tx.exception.findMany({ where: { contractCode } });
+    const byKey = new Map(existingEvents.map((e) => [key(e.movementId, e.code), e]));
 
-        const notDetected = existingEvents
-          .filter((e) => e.status === 'OPEN' && !detected.has(key(e.movementId, e.code)))
-          .map((e) => e.id);
-        await tx.exception.deleteMany({
-          where: { id: { in: notDetected }, status: 'OPEN', decisions: { none: {} } },
+    const notDetected = existingEvents
+      .filter((e) => e.status === 'OPEN' && !detected.has(key(e.movementId, e.code)))
+      .map((e) => e.id);
+    await tx.exception.deleteMany({
+      where: { id: { in: notDetected }, status: 'OPEN', decisions: { none: {} } },
+    });
+    await tx.exception.updateMany({
+      where: { id: { in: notDetected }, status: 'OPEN' },
+      data: { obsolete: true },
+    });
+
+    for (const [k, d] of detected) {
+      const fields = {
+        severity: d.severity,
+        direction: d.direction,
+        chargedAmount: d.chargedAmount,
+        dueAmount: d.dueAmount,
+        difference: d.difference,
+        calculationMemo: d.memo as unknown as Prisma.InputJsonValue,
+      };
+      const current = byKey.get(k);
+      if (!current) {
+        await tx.exception.create({
+          data: { contractCode, movementId: d.movementId, code: d.code, ...fields },
         });
+      } else if (current.status === 'OPEN') {
         await tx.exception.updateMany({
-          where: { id: { in: notDetected }, status: 'OPEN' },
-          data: { obsolete: true },
+          where: { id: current.id, status: 'OPEN' },
+          data: { ...fields, obsolete: false },
         });
+      } else if (current.obsolete) {
+        await tx.exception.update({ where: { id: current.id }, data: { obsolete: false } });
+      }
+    }
 
-        for (const [k, d] of detected) {
-          const fields = {
-            severity: d.severity,
-            direction: d.direction,
-            chargedAmount: d.chargedAmount,
-            dueAmount: d.dueAmount,
-            difference: d.difference,
-            calculationMemo: d.memo as unknown as Prisma.InputJsonValue,
-          };
-          const current = byKey.get(k);
-          if (!current) {
-            await tx.exception.create({
-              data: { contractCode, movementId: d.movementId, code: d.code, ...fields },
-            });
-          } else if (current.status === 'OPEN') {
-            await tx.exception.updateMany({
-              where: { id: current.id, status: 'OPEN' },
-              data: { ...fields, obsolete: false },
-            });
-          } else if (current.obsolete) {
-            await tx.exception.update({ where: { id: current.id }, data: { obsolete: false } });
-          }
-        }
-
-        const ids = pendingItems.map((p) => p.movementId);
-        await tx.pendingItem.deleteMany({ where: { contractCode, movementId: { notIn: ids } } });
-        await tx.pendingItem.createMany({
-          data: pendingItems.map((p) => ({ contractCode, movementId: p.movementId, reason: p.reason })),
-          skipDuplicates: true,
-        });
-      },
-      { timeout: 30000, maxWait: 10000 },
-    );
+    const ids = pendingItems.map((p) => p.movementId);
+    await tx.pendingItem.deleteMany({ where: { contractCode, movementId: { notIn: ids } } });
+    await tx.pendingItem.createMany({
+      data: pendingItems.map((p) => ({ contractCode, movementId: p.movementId, reason: p.reason })),
+      skipDuplicates: true,
+    });
   }
 
   async list(filters: ListExceptionsDto) {

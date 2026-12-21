@@ -500,4 +500,19 @@ describe('extração de eventos e sugestões com o seed', () => {
     expect((await extraction('OBS-C-005')).discards).toMatchObject({ DUPLICATE: 1 });
     expect(await prisma.contractEvent.count({ where: { attachmentId: 'OBS-C-005' } })).toBe(0);
   });
+
+  it('ingestão e decisão de sugestão no mesmo contrato ao mesmo tempo terminam sem deadlock', async () => {
+    await newAddendum('GED-C-002-T2', 'C-002', 'O prazo fica prorrogado até 31/07/2027.');
+    await new ExtractionService(prisma, { mode: 'mock', model: 'mock', retryDelaysMs: [] }).processPending();
+    const s = await prisma.contractEvent.findFirstOrThrow({
+      where: { attachmentId: 'GED-C-002-T2', status: 'SUGGESTED' },
+    });
+    const results = await Promise.allSettled([
+      new IngestionService(prisma).ingest(),
+      suggestions.decide(s.id, { action: 'APPROVE' }, 'u1'),
+      new IngestionService(prisma).ingest(),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect((await prisma.contractEvent.findUniqueOrThrow({ where: { id: s.id } })).status).toBe('APPROVED');
+  });
 });

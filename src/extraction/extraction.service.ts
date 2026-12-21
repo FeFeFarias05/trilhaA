@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { EnvVars } from '../config/env.validation';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockContracts, withRetry } from '../prisma/locks';
 import { verify } from './verify';
 import { extractWithGemini } from './gemini';
 import { readPatterns, MOCK_SOURCE } from './pattern-reader';
@@ -61,7 +62,6 @@ export async function markPending(tx: Prisma.TransactionClient): Promise<void> {
       suggestedCount: 0,
       discards: {},
     };
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${d.contractCode}))`;
     const pendingEvents = await tx.contractEvent.findMany({
       where: { attachmentId: d.attachmentId, source: 'AI', status: 'SUGGESTED' },
       select: { id: true },
@@ -239,40 +239,45 @@ export class ExtractionService {
       return;
     }
     const foundSuggestions = suggestions;
-    await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${document.contractCode}))`;
-      const { count } = await tx.documentExtraction.updateMany({
-        where: claim,
-        data: {
-          status: 'EXTRACTED',
-          attempts,
-          error: null,
-          model: this.source,
+    await withRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          await lockContracts(tx, [document.contractCode]);
+          const { count } = await tx.documentExtraction.updateMany({
+            where: claim,
+            data: {
+              status: 'EXTRACTED',
+              attempts,
+              error: null,
+              model: this.source,
+            },
+          });
+          if (count === 0) throw new ClaimLost();
+          const existingEvents = await tx.contractEvent.findMany({
+            where: { contractCode: document.contractCode },
+          });
+          const { accepted, discards } = verify(foundSuggestions, text, existingEvents);
+          await tx.contractEvent.createMany({
+            data: accepted.map((s) => ({
+              contractCode: document.contractCode,
+              attachmentId,
+              type: s.type,
+              startDate: s.startDate ? new Date(`${s.startDate}T00:00:00.000Z`) : null,
+              endDate: s.endDate ? new Date(`${s.endDate}T00:00:00.000Z`) : null,
+              amount: s.amount,
+              source: 'AI' as const,
+              status: 'SUGGESTED' as const,
+              extractionSource: this.source,
+              literalExcerpt: s.excerpt,
+            })),
+          });
+          await tx.documentExtraction.update({
+            where: { attachmentId },
+            data: { suggestedCount: accepted.length, discards },
+          });
         },
-      });
-      if (count === 0) throw new ClaimLost();
-      const existingEvents = await tx.contractEvent.findMany({
-        where: { contractCode: document.contractCode },
-      });
-      const { accepted, discards } = verify(foundSuggestions, text, existingEvents);
-      await tx.contractEvent.createMany({
-        data: accepted.map((s) => ({
-          contractCode: document.contractCode,
-          attachmentId,
-          type: s.type,
-          startDate: s.startDate ? new Date(`${s.startDate}T00:00:00.000Z`) : null,
-          endDate: s.endDate ? new Date(`${s.endDate}T00:00:00.000Z`) : null,
-          amount: s.amount,
-          source: 'AI' as const,
-          status: 'SUGGESTED' as const,
-          extractionSource: this.source,
-          literalExcerpt: s.excerpt,
-        })),
-      });
-      await tx.documentExtraction.update({
-        where: { attachmentId },
-        data: { suggestedCount: accepted.length, discards },
-      });
-    });
+        { timeout: 30000, maxWait: 10000 },
+      ),
+    );
   }
 }

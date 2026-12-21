@@ -3,6 +3,7 @@ import { Prisma, MovementType } from '@prisma/client';
 import { parseSourceDate } from '../domain/source-date';
 import { markPending } from '../extraction/extraction.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockContracts, withRetry } from '../prisma/locks';
 
 const MOVEMENT_TYPES = new Map<string, MovementType>([
   ['FATURA', 'INVOICE'],
@@ -30,10 +31,18 @@ export class IngestionService {
   constructor(private readonly prisma: PrismaService) {}
 
   async ingest(): Promise<void> {
-    await this.prisma.$transaction((tx) => this.ingestIn(tx), { timeout: 120000 });
+    await withRetry(() => this.prisma.$transaction((tx) => this.ingestIn(tx), { timeout: 120000 }));
   }
 
   private async ingestIn(tx: Prisma.TransactionClient): Promise<void> {
+    const codes = await Promise.all([
+      tx.sourceContract.findMany({ select: { contractCode: true } }),
+      tx.contract.findMany({ select: { contractCode: true } }),
+    ]);
+    await lockContracts(
+      tx,
+      codes.flat().map((c) => c.contractCode),
+    );
     await this.contracts(tx);
     await this.documents(tx);
     await markPending(tx);
