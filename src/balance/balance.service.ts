@@ -1,3 +1,4 @@
+import { lockContracts } from '../prisma/locks';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,7 +17,13 @@ export class BalanceService {
     entries: CalculatedEntry[];
   }> {
     if (!tx) {
-      return this.prisma.$transaction((own) => this.consolidate(contractCode, own), { timeout: 30000, maxWait: 10000 });
+      return this.prisma.$transaction(
+        async (own) => {
+          await lockContracts(own, [contractCode]);
+          return this.consolidate(contractCode, own);
+        },
+        { timeout: 30000, maxWait: 10000 },
+      );
     }
     await tx.$executeRaw`
           INSERT INTO audit.contract_balance (contract_code, total_ceiling, consumed, version)

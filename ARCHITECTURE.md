@@ -130,7 +130,7 @@ Para volume, cada contrato é auditado de forma independente, com trava própria
 
 Requisições paralelas e instâncias do Cloud Run concorrem apesar do event loop do Node; o banco coordena.
 
-- **Trava por contrato.** Auditoria, decisões, sugestões, extração e ingestão começam travando o contrato (`pg_advisory_xact_lock`), cobrindo leitura, cálculo e gravação. Saldo: `FOR UPDATE` na linha e `versao`. Colisão de `hashtext` só gera espera extra.
+- **Trava por contrato.** Toda operação que grava começa travando o contrato (`pg_advisory_xact_lock`), cobrindo leitura, cálculo e gravação. Saldo trava a linha (`FOR UPDATE`). Colisão de `hashtext` só gera espera; muitos contratos pedem lotes.
 - **Sem deadlock.** A ingestão trava todos os contratos no início, em ordem crescente. `40P01` e `40001` repetem até 3 vezes, com espera aleatória.
 - **Prazo.** `lock_timeout` de 10 s, depois 409 "contrato ocupado, tente de novo".
 - **Decisão dupla.** Status esperado desatualizado dá 409; histórico imutável por trigger.

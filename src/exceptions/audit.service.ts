@@ -32,7 +32,7 @@ export class AuditService {
     );
   }
 
-  private async auditIn(tx: Prisma.TransactionClient, contractCode: string, region?: string): Promise<AuditResult> {
+  async auditIn(tx: Prisma.TransactionClient, contractCode: string, region?: string): Promise<AuditResult> {
     await lockContracts(tx, [contractCode]);
     const contract = await tx.contract.findUnique({
       where: { contractCode },

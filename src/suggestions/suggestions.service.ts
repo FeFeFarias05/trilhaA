@@ -30,6 +30,8 @@ const ACTION_NAME: Record<DecideSuggestionDto['action'], string> = {
 
 const day = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
 
+const TX_OPTIONS = { timeout: 30000, maxWait: 10000 };
+
 const notFound = () => new NotFoundException('sugestão não encontrada');
 
 const publicSuggestion = (
@@ -110,7 +112,7 @@ export class SuggestionsService {
     if (error) throw new BadRequestException(error);
     const { contractCode } = await this.locate(id, region);
     const comment = request.comment?.trim() || null;
-    const { previous, decided } = await withRetry(() =>
+    const decided = await withRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await lockContracts(tx, [contractCode]);
         const { status: current } = await tx.contractEvent.findUniqueOrThrow({
@@ -137,13 +139,10 @@ export class SuggestionsService {
         await tx.suggestionDecision.create({
           data: { eventId: id, decider, decision: request.action, reason: request.reason ?? null, comment },
         });
-        return {
-          previous: current,
-          decided: await tx.contractEvent.findUniqueOrThrow({ where: { id }, include: withRelations }),
-        };
-      }),
+        if (request.action === 'APPROVE' || current === 'APPROVED') await this.auditService.auditIn(tx, contractCode);
+        return tx.contractEvent.findUniqueOrThrow({ where: { id }, include: withRelations });
+      }, TX_OPTIONS),
     );
-    if (request.action === 'APPROVE' || previous === 'APPROVED') await this.auditService.audit(contractCode);
     return publicSuggestion(decided);
   }
 

@@ -240,41 +240,44 @@ export class ExtractionService {
     }
     const foundSuggestions = suggestions;
     await withRetry(() =>
-      this.prisma.$transaction(async (tx) => {
-        await lockContracts(tx, [document.contractCode]);
-        const { count } = await tx.documentExtraction.updateMany({
-          where: claim,
-          data: {
-            status: 'EXTRACTED',
-            attempts,
-            error: null,
-            model: this.source,
-          },
-        });
-        if (count === 0) throw new ClaimLost();
-        const existingEvents = await tx.contractEvent.findMany({
-          where: { contractCode: document.contractCode },
-        });
-        const { accepted, discards } = verify(foundSuggestions, text, existingEvents);
-        await tx.contractEvent.createMany({
-          data: accepted.map((s) => ({
-            contractCode: document.contractCode,
-            attachmentId,
-            type: s.type,
-            startDate: s.startDate ? new Date(`${s.startDate}T00:00:00.000Z`) : null,
-            endDate: s.endDate ? new Date(`${s.endDate}T00:00:00.000Z`) : null,
-            amount: s.amount,
-            source: 'AI' as const,
-            status: 'SUGGESTED' as const,
-            extractionSource: this.source,
-            literalExcerpt: s.excerpt,
-          })),
-        });
-        await tx.documentExtraction.update({
-          where: { attachmentId },
-          data: { suggestedCount: accepted.length, discards },
-        });
-      }),
+      this.prisma.$transaction(
+        async (tx) => {
+          await lockContracts(tx, [document.contractCode]);
+          const { count } = await tx.documentExtraction.updateMany({
+            where: claim,
+            data: {
+              status: 'EXTRACTED',
+              attempts,
+              error: null,
+              model: this.source,
+            },
+          });
+          if (count === 0) throw new ClaimLost();
+          const existingEvents = await tx.contractEvent.findMany({
+            where: { contractCode: document.contractCode },
+          });
+          const { accepted, discards } = verify(foundSuggestions, text, existingEvents);
+          await tx.contractEvent.createMany({
+            data: accepted.map((s) => ({
+              contractCode: document.contractCode,
+              attachmentId,
+              type: s.type,
+              startDate: s.startDate ? new Date(`${s.startDate}T00:00:00.000Z`) : null,
+              endDate: s.endDate ? new Date(`${s.endDate}T00:00:00.000Z`) : null,
+              amount: s.amount,
+              source: 'AI' as const,
+              status: 'SUGGESTED' as const,
+              extractionSource: this.source,
+              literalExcerpt: s.excerpt,
+            })),
+          });
+          await tx.documentExtraction.update({
+            where: { attachmentId },
+            data: { suggestedCount: accepted.length, discards },
+          });
+        },
+        { timeout: 30000, maxWait: 10000 },
+      ),
     );
   }
 }
