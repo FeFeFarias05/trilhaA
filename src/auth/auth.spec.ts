@@ -1,40 +1,33 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { DecisoesService } from '../decisoes/decisoes.service';
-import { WorkspaceService } from '../workspace/workspace.service';
-import { AuditoriaService } from '../excecoes/auditoria.service';
-import { ExcecoesController } from '../excecoes/excecoes.controller';
+import { AuditService } from '../exceptions/audit.service';
+import { ExceptionsController } from '../exceptions/exceptions.controller';
 import { HealthController } from '../health/health.controller';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthModule } from './auth.module';
-import { assinarToken } from './token-teste';
+import { signToken } from './test-token';
 
-const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres!';
-const agora = (): number => Math.floor(Date.now() / 1000);
-const valido = { sub: 'u1', papel: 'AUDITOR', regional: 'Sul', exp: agora() + 3600 };
+const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres!';
+const nowSeconds = (): number => Math.floor(Date.now() / 1000);
+const valid = { sub: 'u1', role: 'AUDITOR', region: 'Sul', exp: nowSeconds() + 3600 };
 
 describe('autenticação por JWT', () => {
   let app: INestApplication;
   let base: string;
-  const listar = jest.fn().mockResolvedValue([]);
+  const list = jest.fn().mockResolvedValue([]);
 
   beforeAll(async () => {
-    process.env.JWT_SECRET = SEGREDO;
-    const modulo = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-        AuthModule,
-      ],
-      controllers: [ExcecoesController, HealthController],
+    process.env.JWT_SECRET = SECRET;
+    const testModule = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }), AuthModule],
+      controllers: [ExceptionsController, HealthController],
       providers: [
-        { provide: AuditoriaService, useValue: { listar } },
-        { provide: DecisoesService, useValue: {} },
-        { provide: WorkspaceService, useValue: {} },
+        { provide: AuditService, useValue: { list } },
         { provide: PrismaService, useValue: { isReachable: () => Promise.resolve(true) } },
       ],
     }).compile();
-    app = modulo.createNestApplication();
+    app = testModule.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
     await app.listen(0);
     base = await app.getUrl();
@@ -42,36 +35,36 @@ describe('autenticação por JWT', () => {
 
   afterAll(() => app.close());
 
-  const chamar = (token?: string) =>
-    fetch(`${base}/excecoes`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const request = (token?: string) =>
+    fetch(`${base}/exceptions`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
 
   it('GET /health é público', async () => {
     expect((await fetch(`${base}/health`)).status).toBe(200);
   });
 
   it('aceita token válido', async () => {
-    expect((await chamar(assinarToken(valido, SEGREDO))).status).toBe(200);
+    expect((await request(signToken(valid, SECRET))).status).toBe(200);
   });
 
   it('responde 401 sem token ou com esquema errado', async () => {
-    expect((await chamar()).status).toBe(401);
-    const resposta = await fetch(`${base}/excecoes`, {
-      headers: { authorization: `Basic ${assinarToken(valido, SEGREDO)}` },
+    expect((await request()).status).toBe(401);
+    const response = await fetch(`${base}/exceptions`, {
+      headers: { authorization: `Basic ${signToken(valid, SECRET)}` },
     });
-    expect(resposta.status).toBe(401);
+    expect(response.status).toBe(401);
   });
 
   it('responde 401 com token adulterado', async () => {
-    const [cabecalho, , assinatura] = assinarToken(valido, SEGREDO).split('.');
-    const corpo = Buffer.from(JSON.stringify({ ...valido, regional: 'Nordeste' })).toString('base64url');
-    expect((await chamar(`${cabecalho}.${corpo}.${assinatura}`)).status).toBe(401);
-    expect((await chamar(assinarToken(valido, `${SEGREDO}x`))).status).toBe(401);
+    const [header, , signature] = signToken(valid, SECRET).split('.');
+    const body = Buffer.from(JSON.stringify({ ...valid, region: 'Nordeste' })).toString('base64url');
+    expect((await request(`${header}.${body}.${signature}`)).status).toBe(401);
+    expect((await request(signToken(valid, `${SECRET}x`))).status).toBe(401);
   });
 
   it('responde 401 com token vencido ou sem exp', async () => {
-    expect((await chamar(assinarToken({ ...valido, exp: agora() - 10 }, SEGREDO))).status).toBe(401);
-    const { exp: _exp, ...semExp } = valido;
-    expect((await chamar(assinarToken(semExp, SEGREDO))).status).toBe(401);
+    expect((await request(signToken({ ...valid, exp: nowSeconds() - 10 }, SECRET))).status).toBe(401);
+    const { exp: _exp, ...withoutExp } = valid;
+    expect((await request(signToken(withoutExp, SECRET))).status).toBe(401);
   });
 
   it.each([
@@ -80,34 +73,34 @@ describe('autenticação por JWT', () => {
     ['aud ausente', { aud: undefined }],
     ['aud errado', { aud: 'outra-api' }],
     ['iat ausente', { iat: undefined }],
-    ['iat no futuro', { iat: agora() + 3600, exp: agora() + 7200 }],
-    ['iat com mais de 2 horas e exp no futuro', { iat: agora() - 7260, exp: agora() + 3600 }],
-  ])('responde 401 com %s', async (_nome, extra) => {
-    expect((await chamar(assinarToken({ ...valido, ...extra }, SEGREDO))).status).toBe(401);
+    ['iat no futuro', { iat: nowSeconds() + 3600, exp: nowSeconds() + 7200 }],
+    ['iat com mais de 2 horas e exp no futuro', { iat: nowSeconds() - 7260, exp: nowSeconds() + 3600 }],
+  ])('responde 401 com %s', async (_name, extra) => {
+    expect((await request(signToken({ ...valid, ...extra }, SECRET))).status).toBe(401);
   });
 
   it('aceita iat de pouco menos de 2 horas', async () => {
-    expect((await chamar(assinarToken({ ...valido, iat: agora() - 7100 }, SEGREDO))).status).toBe(200);
+    expect((await request(signToken({ ...valid, iat: nowSeconds() - 7100 }, SECRET))).status).toBe(200);
   });
 
   it('rejeita alg none e HS512', async () => {
-    expect((await chamar(assinarToken(valido, SEGREDO, 'none'))).status).toBe(401);
-    expect((await chamar(assinarToken(valido, SEGREDO, 'HS512'))).status).toBe(401);
+    expect((await request(signToken(valid, SECRET, 'none'))).status).toBe(401);
+    expect((await request(signToken(valid, SECRET, 'HS512'))).status).toBe(401);
   });
 
   it.each([
-    ['papel desconhecido', { ...valido, papel: 'ADMIN' }],
-    ['auditor sem regional', { ...valido, regional: undefined }],
-    ['auditor com regional vazia', { ...valido, regional: '' }],
-    ['sem sub', { ...valido, sub: undefined }],
-  ])('responde 401 com claims inválidos: %s', async (_nome, payload) => {
-    expect((await chamar(assinarToken(payload, SEGREDO))).status).toBe(401);
+    ['papel desconhecido', { ...valid, role: 'ADMIN' }],
+    ['auditor sem regional', { ...valid, region: undefined }],
+    ['auditor com regional vazia', { ...valid, region: '' }],
+    ['sem sub', { ...valid, sub: undefined }],
+  ])('responde 401 com claims inválidos: %s', async (_name, payload) => {
+    expect((await request(signToken(payload, SECRET))).status).toBe(401);
   });
 
   it('gestor ignora a regional do token', async () => {
-    const token = assinarToken({ ...valido, papel: 'GESTOR', regional: 'Sul' }, SEGREDO);
-    listar.mockClear();
-    await fetch(`${base}/excecoes`, { headers: { authorization: `Bearer ${token}` } });
-    expect(listar).toHaveBeenCalledWith({});
+    const token = signToken({ ...valid, role: 'MANAGER', region: 'Sul' }, SECRET);
+    list.mockClear();
+    await fetch(`${base}/exceptions`, { headers: { authorization: `Bearer ${token}` } });
+    expect(list).toHaveBeenCalledWith({});
   });
 });

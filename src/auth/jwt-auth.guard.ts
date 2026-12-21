@@ -1,30 +1,33 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { CHAVE_PUBLICO } from './decorators';
-import { RequisicaoAutenticada, UsuarioAutenticado } from './usuario-autenticado';
+import { IS_PUBLIC_KEY } from './decorators';
+import { AuthenticatedRequest, AuthenticatedUser } from './authenticated-user';
 
-const TOLERANCIA_RELOGIO_SEGUNDOS = 60;
+const CLOCK_TOLERANCE_SECONDS = 60;
 
-const naoAutorizado = (): UnauthorizedException => new UnauthorizedException('token inválido');
+const unauthorized = (): UnauthorizedException => new UnauthorizedException('token inválido');
 
-const texto = (valor: unknown): string | null =>
-  typeof valor === 'string' && valor.length > 0 ? valor : null;
+const text = (amount: unknown): string | null => (typeof amount === 'string' && amount.length > 0 ? amount : null);
 
-export function extrairUsuario(payload: Record<string, unknown>): UsuarioAutenticado {
-  const sub = texto(payload.sub);
-  if (!sub || typeof payload.exp !== 'number' || typeof payload.iat !== 'number'
-    || payload.iat > Math.floor(Date.now() / 1000) + TOLERANCIA_RELOGIO_SEGUNDOS) {
-    throw naoAutorizado();
+export function extractUser(payload: Record<string, unknown>): AuthenticatedUser {
+  const sub = text(payload.sub);
+  if (
+    !sub ||
+    typeof payload.exp !== 'number' ||
+    typeof payload.iat !== 'number' ||
+    payload.iat > Math.floor(Date.now() / 1000) + CLOCK_TOLERANCE_SECONDS
+  ) {
+    throw unauthorized();
   }
-  if (payload.papel === 'GESTOR') {
-    return { sub, papel: 'GESTOR', regional: null };
+  if (payload.role === 'MANAGER') {
+    return { sub, role: 'MANAGER', region: null };
   }
-  const regional = texto(payload.regional);
-  if (payload.papel === 'AUDITOR' && regional) {
-    return { sub, papel: 'AUDITOR', regional };
+  const region = text(payload.region);
+  if (payload.role === 'AUDITOR' && region) {
+    return { sub, role: 'AUDITOR', region };
   }
-  throw naoAutorizado();
+  throw unauthorized();
 }
 
 @Injectable()
@@ -34,25 +37,23 @@ export class JwtAuthGuard implements CanActivate {
     private readonly jwt: JwtService,
   ) {}
 
-  async canActivate(contexto: ExecutionContext): Promise<boolean> {
-    const publico = this.reflector.getAllAndOverride<boolean | undefined>(CHAVE_PUBLICO, [
-      contexto.getHandler(),
-      contexto.getClass(),
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
     ]);
-    if (publico) {
+    if (isPublic) {
       return true;
     }
-    const requisicao = contexto.switchToHttp().getRequest<RequisicaoAutenticada>();
-    const [esquema, token] = String(requisicao.headers.authorization ?? '').split(' ');
-    if (esquema !== 'Bearer' || !token) {
-      throw naoAutorizado();
+    const httpRequest = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const [scheme, token] = String(httpRequest.headers.authorization ?? '').split(' ');
+    if (scheme !== 'Bearer' || !token) {
+      throw unauthorized();
     }
-    const payload = await this.jwt
-      .verifyAsync<Record<string, unknown>>(token)
-      .catch(() => {
-        throw naoAutorizado();
-      });
-    requisicao.usuario = extrairUsuario(payload);
+    const payload = await this.jwt.verifyAsync<Record<string, unknown>>(token).catch(() => {
+      throw unauthorized();
+    });
+    httpRequest.user = extractUser(payload);
     return true;
   }
 }

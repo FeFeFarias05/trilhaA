@@ -1,60 +1,60 @@
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { parseDataOrigem } from '../dominio/data-origem';
-import { RegistroDetectores } from '../excecoes/registro-detectores';
-import { AuditoriaService } from '../excecoes/auditoria.service';
-import { ExtracaoService } from '../extracao/extracao.service';
-import { IngestaoService } from '../ingestao/ingestao.service';
+import { parseSourceDate } from '../domain/source-date';
+import { DetectorRegistry } from '../exceptions/detector-registry';
+import { AuditService } from '../exceptions/audit.service';
+import { ExtractionService } from '../extraction/extraction.service';
+import { IngestionService } from '../ingestion/ingestion.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { SaldoService } from '../saldo/saldo.service';
-import { CATEGORIAS, CONTRATOS } from './dados';
-import { aditivoDoPreco, clausulasDe, idDocumentoContrato, itemDe, textoDoContrato } from './clausulas';
+import { BalanceService } from '../balance/balance.service';
+import { CATEGORIES, CONTRACTS } from './data';
+import { priceAddendum, clausesOf, contractDocumentId, itemOf, contractText } from './clauses';
 
 const logger = new Logger('Seed');
 
-async function inserirOrigem(prisma: PrismaService): Promise<void> {
-  let idSeq = 0;
-  await prisma.tbContratosMestre.createMany({
-    data: CONTRATOS.map((c) => ({
-      cdContrato: c.cdContrato,
-      cdCategoria: c.cdCategoria,
-      cdRegional: c.cdRegional,
-      dtInicioOrig: c.inicio,
-      dtFimOrig: c.fim,
-      dtProrrogacaoFim: c.prorrogacao ?? null,
-      vlTetoInicial: c.teto,
-      vlAditivo1: c.aditivo1 ?? null,
-      dsObsJuridica: c.obs,
+async function insertSource(prisma: PrismaService): Promise<void> {
+  let seqId = 0;
+  await prisma.sourceContract.createMany({
+    data: CONTRACTS.map((c) => ({
+      contractCode: c.contractCode,
+      categoryCode: c.categoryCode,
+      regionCode: c.regionCode,
+      originalStartDate: c.start,
+      originalEndDate: c.end,
+      extensionEndDate: c.extension ?? null,
+      initialCeiling: c.ceiling,
+      addendum1Amount: c.addendum1 ?? null,
+      legalNotes: c.notes,
     })),
     skipDuplicates: true,
   });
-  await prisma.tbItensLpuOrigem.createMany({
-    data: CONTRATOS.flatMap((c) =>
-      c.precos.map((p, i) => ({
-        idSeq: ++idSeq,
-        nrAditivoOrigem: aditivoDoPreco(i),
-        cdContrato: c.cdContrato,
-        cdItemServico: itemDe(c.cdCategoria),
-        vlUnitario: p.valor,
-        dtInicioVigencia: p.inicio,
-        dtFimVigencia: null,
+  await prisma.sourceLpuItem.createMany({
+    data: CONTRACTS.flatMap((c) =>
+      c.prices.map((p, i) => ({
+        seqId: ++seqId,
+        sourceAddendumNumber: priceAddendum(i),
+        contractCode: c.contractCode,
+        serviceItemCode: itemOf(c.categoryCode),
+        unitPrice: p.amount,
+        termStartDate: p.start,
+        termEndDate: null,
       })),
     ),
     skipDuplicates: true,
   });
-  await prisma.tbMedicoesCampo.createMany({
-    data: CONTRATOS.flatMap((c) =>
-      c.movimentos.flatMap((m) =>
-        m.execucao
+  await prisma.sourceFieldMeasurement.createMany({
+    data: CONTRACTS.flatMap((c) =>
+      c.movements.flatMap((m) =>
+        m.serviceDate
           ? [
               {
-                idBoletim: `B-${m.doc}`,
-                cdContrato: c.cdContrato,
-                cdItemServico: itemDe(c.cdCategoria),
-                dtExecucaoServico: m.execucao,
-                dtAprovacaoCampo: m.execucao,
-                qtdMedida: m.qtdMedida ?? m.qtd,
-                pctSlaAtingido: m.sla ?? '100',
+                measurementId: `B-${m.doc}`,
+                contractCode: c.contractCode,
+                serviceItemCode: itemOf(c.categoryCode),
+                serviceDate: m.serviceDate,
+                fieldApprovalDate: m.serviceDate,
+                measuredQuantity: m.measuredQuantity ?? m.qty,
+                slaAchievedPct: m.sla ?? '100',
               },
             ]
           : [],
@@ -62,106 +62,110 @@ async function inserirOrigem(prisma: PrismaService): Promise<void> {
     ),
     skipDuplicates: true,
   });
-  await prisma.tbAnexosGed.createMany({
-    data: CONTRATOS.flatMap((c) =>
-      c.anexo
+  await prisma.sourceGedAttachment.createMany({
+    data: CONTRACTS.flatMap((c) =>
+      c.attachment
         ? [
             {
-              idAnexo: c.anexo.idAnexo,
-              cdContrato: c.cdContrato,
-              tpDocumento: c.anexo.tpDocumento,
-              nmArquivo: c.anexo.nmArquivo,
-              dtUpload: c.anexo.dtUpload,
-              conteudoExtraidoTxt: c.anexo.texto,
+              attachmentId: c.attachment.attachmentId,
+              contractCode: c.contractCode,
+              documentType: c.attachment.documentType,
+              fileName: c.attachment.fileName,
+              uploadDate: c.attachment.uploadDate,
+              extractedText: c.attachment.text,
             },
           ]
         : [],
     ),
     skipDuplicates: true,
   });
-  if ((await prisma.tbFaturasSap.count()) === 0) {
-    await prisma.tbFaturasSap.createMany({
-      data: CONTRATOS.flatMap((c) =>
-        c.movimentos.map((m) => ({
-          nrDocMiro: m.doc,
-          cdContrato: c.cdContrato,
-          idBoletimRef: m.execucao ? `B-${m.doc}` : (m.boletimRef ?? null),
-          tpMovimento: m.estorno ? 'ESTORNO' : 'FATURA',
-          dtEmissaoNf: m.emissao,
-          qtdFaturada: m.qtd,
-          vlUnitarioCobrado: m.unitario,
-          vlTotalMovimento: new Prisma.Decimal(m.qtd).mul(m.unitario),
+  if ((await prisma.sourceSapInvoice.count()) === 0) {
+    await prisma.sourceSapInvoice.createMany({
+      data: CONTRACTS.flatMap((c) =>
+        c.movements.map((m) => ({
+          miroDocNumber: m.doc,
+          contractCode: c.contractCode,
+          measurementRefId: m.serviceDate ? `B-${m.doc}` : (m.measurementRef ?? null),
+          movementType: m.reversal ? 'ESTORNO' : 'FATURA',
+          invoiceIssueDate: m.issueDate,
+          invoicedQuantity: m.qty,
+          chargedUnitPrice: m.unitPrice,
+          movementTotal: new Prisma.Decimal(m.qty).mul(m.unitPrice),
         })),
       ),
     });
   }
 }
 
-async function semearClausulas(prisma: PrismaService): Promise<void> {
-  if ((await prisma.clausula.count()) > 0) return;
-  await prisma.tbAnexosGed.createMany({
-    data: CONTRATOS.map((c) => ({
-      idAnexo: idDocumentoContrato(c.cdContrato),
-      cdContrato: c.cdContrato,
-      tpDocumento: 'CONTRATO',
-      nmArquivo: `${c.cdContrato.toLowerCase()}-contrato.pdf`,
-      dtUpload: c.inicio,
-      conteudoExtraidoTxt: textoDoContrato(c),
+async function seedClauses(prisma: PrismaService): Promise<void> {
+  if ((await prisma.clause.count()) > 0) return;
+  await prisma.sourceGedAttachment.createMany({
+    data: CONTRACTS.map((c) => ({
+      attachmentId: contractDocumentId(c.contractCode),
+      contractCode: c.contractCode,
+      documentType: 'CONTRATO',
+      fileName: `${c.contractCode.toLowerCase()}-contrato.pdf`,
+      uploadDate: c.start,
+      extractedText: contractText(c),
     })),
     skipDuplicates: true,
   });
-  await new IngestaoService(prisma).ingerir();
-  await prisma.clausula.createMany({
-    data: CONTRATOS.flatMap((c) =>
-      clausulasDe(c).map((k) => ({ ...k, cdContrato: c.cdContrato, idAnexo: idDocumentoContrato(c.cdContrato) })),
+  await new IngestionService(prisma).ingest();
+  await prisma.clause.createMany({
+    data: CONTRACTS.flatMap((c) =>
+      clausesOf(c).map((k) => ({
+        ...k,
+        contractCode: c.contractCode,
+        attachmentId: contractDocumentId(c.contractCode),
+      })),
     ),
   });
 }
 
-async function extrairComMock(prisma: PrismaService): Promise<void> {
-  await new ExtracaoService(prisma, { modo: 'mock', modelo: 'mock', esperasMs: [0, 0] }).processarPendentes();
+async function extractWithMock(prisma: PrismaService): Promise<void> {
+  await new ExtractionService(prisma, { mode: 'mock', model: 'mock', retryDelaysMs: [0, 0] }).processPending();
 }
 
-async function aprovarDecisoesAntigas(prisma: PrismaService): Promise<void> {
-  for (const c of CONTRATOS) {
-    if (c.eventoIa?.status !== 'APROVADO') continue;
-    const pendentes = await prisma.eventoContratual.findMany({
-      where: { cdContrato: c.cdContrato, origem: 'IA', tipo: c.eventoIa.tipo, status: 'SUGERIDO' },
+async function approveOldDecisions(prisma: PrismaService): Promise<void> {
+  for (const c of CONTRACTS) {
+    if (c.aiEvent?.status !== 'APPROVED') continue;
+    const pendingEvents = await prisma.contractEvent.findMany({
+      where: { contractCode: c.contractCode, source: 'AI', type: c.aiEvent.type, status: 'SUGGESTED' },
       select: { id: true },
     });
-    for (const { id } of pendentes) {
+    for (const { id } of pendingEvents) {
       await prisma.$transaction([
-        prisma.eventoContratual.update({
+        prisma.contractEvent.update({
           where: { id },
-          data: { status: 'APROVADO', decididoPor: 'seed', dtDecisao: new Date() },
+          data: { status: 'APPROVED', decidedBy: 'seed', decidedAt: new Date() },
         }),
-        prisma.decisaoSugestao.create({ data: { idEvento: id, decisor: 'seed', decisao: 'APROVAR' } }),
+        prisma.suggestionDecision.create({ data: { eventId: id, decider: 'seed', decision: 'APPROVE' } }),
       ]);
     }
   }
 }
 
-export async function executarSeed(prisma: PrismaService): Promise<void> {
-  if ((await prisma.saldoContrato.count()) >= CONTRATOS.length) {
-    await new IngestaoService(prisma).ingerir();
-    await semearClausulas(prisma);
-    logger.log('Origem já populada, seed ignorado');
+export async function runSeed(prisma: PrismaService): Promise<void> {
+  if ((await prisma.contractBalance.count()) >= CONTRACTS.length) {
+    await new IngestionService(prisma).ingest();
+    await seedClauses(prisma);
+    logger.log('Source already populated, seed skipped');
     return;
   }
-  for (const { cdCategoria, ...campos } of CATEGORIAS) {
-    await prisma.categoria.upsert({
-      where: { cdCategoria },
-      create: { cdCategoria, ...campos },
-      update: campos,
+  for (const { categoryCode, ...fields } of CATEGORIES) {
+    await prisma.category.upsert({
+      where: { categoryCode },
+      create: { categoryCode, ...fields },
+      update: fields,
     });
   }
-  await inserirOrigem(prisma);
-  await new IngestaoService(prisma).ingerir();
+  await insertSource(prisma);
+  await new IngestionService(prisma).ingest();
 
-  await semearClausulas(prisma);
-  await extrairComMock(prisma);
-  await aprovarDecisoesAntigas(prisma);
-  const auditoria = new AuditoriaService(prisma, new SaldoService(prisma), new RegistroDetectores());
-  for (const c of CONTRATOS) await auditoria.auditar(c.cdContrato);
-  logger.log(`Seed concluído: ${CONTRATOS.length} contratos auditados`);
+  await seedClauses(prisma);
+  await extractWithMock(prisma);
+  await approveOldDecisions(prisma);
+  const auditService = new AuditService(prisma, new BalanceService(prisma), new DetectorRegistry());
+  for (const c of CONTRACTS) await auditService.audit(c.contractCode);
+  logger.log(`Seed finished: ${CONTRACTS.length} contracts audited`);
 }

@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
-import { AUDIENCIA_TOKEN, DURACAO_MAXIMA_TOKEN, EMISSOR_TOKEN } from './constantes-token';
+import { TOKEN_AUDIENCE, TOKEN_MAX_AGE, TOKEN_ISSUER } from './token-constants';
 import { JwtAuthGuard } from './jwt-auth.guard';
-import { PapelGuard } from './papel.guard';
+import { RoleGuard } from './role.guard';
 
 @Module({
   imports: [
@@ -14,16 +14,16 @@ import { PapelGuard } from './papel.guard';
         secret: config.getOrThrow<string>('JWT_SECRET'),
         verifyOptions: {
           algorithms: ['HS256'],
-          issuer: EMISSOR_TOKEN,
-          audience: AUDIENCIA_TOKEN,
-          maxAge: DURACAO_MAXIMA_TOKEN,
+          issuer: TOKEN_ISSUER,
+          audience: TOKEN_AUDIENCE,
+          maxAge: TOKEN_MAX_AGE,
         },
       }),
     }),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: PapelGuard },
+    { provide: APP_GUARD, useClass: RoleGuard },
   ],
 })
 export class AuthModule {}

@@ -1,11 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 
-const tabelasDe = async (prisma: PrismaClient, schema: string): Promise<string[]> => {
-  const linhas = await prisma.$queryRaw<{ table_name: string }[]>`
+const tablesOf = async (prisma: PrismaClient, schema: string): Promise<string[]> => {
+  const rows = await prisma.$queryRaw<{ table_name: string }[]>`
     SELECT table_name FROM information_schema.tables
     WHERE table_schema = ${schema} AND table_type = 'BASE TABLE'
     ORDER BY table_name`;
-  return linhas.map((linha) => linha.table_name).filter((nome) => !nome.startsWith('_prisma'));
+  return rows.map((line) => line.table_name).filter((name) => !name.startsWith('_prisma'));
 };
 
 describe('esquema do banco', () => {
@@ -14,7 +14,7 @@ describe('esquema do banco', () => {
   afterAll(() => prisma.$disconnect());
 
   it('origem tem exatamente as 5 tabelas tb_*', async () => {
-    expect(await tabelasDe(prisma, 'origem')).toEqual([
+    expect(await tablesOf(prisma, 'origem')).toEqual([
       'tb_anexos_ged',
       'tb_contratos_mestre',
       'tb_faturas_sap',
@@ -23,23 +23,23 @@ describe('esquema do banco', () => {
     ]);
   });
 
-  it('auditoria tem as 15 tabelas do plano', async () => {
-    expect(await tabelasDe(prisma, 'auditoria')).toEqual([
-      'categoria',
-      'clausula',
-      'contrato',
-      'decisao_excecao',
-      'decisao_sugestao',
-      'documento_ged',
-      'evento_contratual',
-      'excecao',
-      'extracao_documento',
-      'lancamento_saldo',
-      'medicao',
-      'movimento_fatura',
-      'pendencia',
-      'preco_lpu',
-      'saldo_contrato',
+  it('audit tem as 15 tabelas do plano', async () => {
+    expect(await tablesOf(prisma, 'audit')).toEqual([
+      'balance_entry',
+      'category',
+      'clause',
+      'contract',
+      'contract_balance',
+      'contract_event',
+      'document_extraction',
+      'exception',
+      'exception_decision',
+      'ged_document',
+      'invoice_movement',
+      'lpu_price',
+      'measurement',
+      'pending_item',
+      'suggestion_decision',
     ]);
   });
 });
