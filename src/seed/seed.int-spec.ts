@@ -1,65 +1,67 @@
 import { PrismaService } from '../prisma/prisma.service';
-import { CONTRATOS } from './dados';
-import { executarSeed } from './seed';
+import { CONTRACTS } from './data';
+import { runSeed } from './seed';
 
 describe('Seed interrompido', () => {
   const prisma = new PrismaService();
 
-  const limpar = async (): Promise<void> => {
-    await prisma.decisaoExcecao.deleteMany();
-    await prisma.pendencia.deleteMany();
-    await prisma.excecao.deleteMany();
-    await prisma.lancamentoSaldo.deleteMany();
-    await prisma.movimentoFatura.deleteMany();
-    await prisma.saldoContrato.deleteMany();
-    await prisma.medicao.deleteMany();
-    await prisma.precoLpu.deleteMany();
-    await prisma.decisaoSugestao.deleteMany();
-    await prisma.eventoContratual.deleteMany();
-    await prisma.extracaoDocumento.deleteMany();
-    await prisma.clausula.deleteMany();
-    await prisma.documentoGed.deleteMany();
-    await prisma.contrato.deleteMany();
-    await prisma.categoria.deleteMany();
-    await prisma.tbFaturasSap.deleteMany();
-    await prisma.tbMedicoesCampo.deleteMany();
-    await prisma.tbItensLpuOrigem.deleteMany();
-    await prisma.tbAnexosGed.deleteMany();
-    await prisma.tbContratosMestre.deleteMany();
+  const clean = async (): Promise<void> => {
+    await prisma.exceptionDecision.deleteMany();
+    await prisma.pendingItem.deleteMany();
+    await prisma.exception.deleteMany();
+    await prisma.balanceEntry.deleteMany();
+    await prisma.invoiceMovement.deleteMany();
+    await prisma.contractBalance.deleteMany();
+    await prisma.measurement.deleteMany();
+    await prisma.lpuPrice.deleteMany();
+    await prisma.suggestionDecision.deleteMany();
+    await prisma.contractEvent.deleteMany();
+    await prisma.documentExtraction.deleteMany();
+    await prisma.clause.deleteMany();
+    await prisma.gedDocument.deleteMany();
+    await prisma.contract.deleteMany();
+    await prisma.category.deleteMany();
+    await prisma.sourceSapInvoice.deleteMany();
+    await prisma.sourceFieldMeasurement.deleteMany();
+    await prisma.sourceLpuItem.deleteMany();
+    await prisma.sourceGedAttachment.deleteMany();
+    await prisma.sourceContract.deleteMany();
   };
 
-  beforeAll(limpar);
+  beforeAll(clean);
   afterAll(async () => {
-    await limpar();
+    await clean();
     await prisma.$disconnect();
   });
 
   it('completa o estado esperado quando só os contratos de origem existem', async () => {
-    await prisma.tbContratosMestre.createMany({
-      data: CONTRATOS.map((c) => ({
-        cdContrato: c.cdContrato,
-        cdCategoria: c.cdCategoria,
-        cdRegional: c.cdRegional,
-        dtInicioOrig: c.inicio,
-        dtFimOrig: c.fim,
-        dtProrrogacaoFim: c.prorrogacao ?? null,
-        vlTetoInicial: c.teto,
-        vlAditivo1: c.aditivo1 ?? null,
-        dsObsJuridica: c.obs,
+    await prisma.sourceContract.createMany({
+      data: CONTRACTS.map((c) => ({
+        contractCode: c.contractCode,
+        categoryCode: c.categoryCode,
+        regionCode: c.regionCode,
+        originalStartDate: c.start,
+        originalEndDate: c.end,
+        extensionEndDate: c.extension ?? null,
+        initialCeiling: c.ceiling,
+        addendum1Amount: c.addendum1 ?? null,
+        legalNotes: c.notes,
       })),
     });
 
-    await executarSeed(prisma);
+    await runSeed(prisma);
 
-    const movimentos = CONTRATOS.reduce((total, c) => total + c.movimentos.length, 0);
-    expect(await prisma.tbContratosMestre.count()).toBe(CONTRATOS.length);
-    expect(await prisma.tbFaturasSap.count()).toBe(movimentos);
-    expect(await prisma.movimentoFatura.count()).toBe(movimentos);
-    expect(await prisma.contrato.count()).toBe(CONTRATOS.length);
-    expect(await prisma.saldoContrato.count()).toBe(CONTRATOS.length);
-    expect(await prisma.tbAnexosGed.count()).toBe(CONTRATOS.filter((c) => c.anexo).length + CONTRATOS.length);
-    expect(await prisma.eventoContratual.count({ where: { origem: 'IA' } })).toBe(3);
-    expect(await prisma.excecao.count()).toBe(12);
-    expect(await prisma.pendencia.count()).toBe(1);
+    const movements = CONTRACTS.reduce((total, c) => total + c.movements.length, 0);
+    expect(await prisma.sourceContract.count()).toBe(CONTRACTS.length);
+    expect(await prisma.sourceSapInvoice.count()).toBe(movements);
+    expect(await prisma.invoiceMovement.count()).toBe(movements);
+    expect(await prisma.contract.count()).toBe(CONTRACTS.length);
+    expect(await prisma.contractBalance.count()).toBe(CONTRACTS.length);
+    expect(await prisma.sourceGedAttachment.count()).toBe(
+      CONTRACTS.filter((c) => c.attachment).length + CONTRACTS.length,
+    );
+    expect(await prisma.contractEvent.count({ where: { source: 'AI' } })).toBe(3);
+    expect(await prisma.exception.count()).toBe(12);
+    expect(await prisma.pendingItem.count()).toBe(1);
   });
 });
