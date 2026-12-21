@@ -7,4 +7,4 @@
 - [x] Sugestões: listar, aprovar com reauditoria, rejeitar com motivo, 409, 404, 403, com testes.
 - [x] Seed e testes de aceite.
 - [x] Configuração, README e ARCHITECTURE.md (o pipeline deixa de ser só desenho).
-- [ ] Revisões.
+- [x] Revisões.

@@ -18,7 +18,7 @@ flowchart LR
 Princípios:
 
 - **Cálculo determinístico.** Vigência, preço, desconto de SLA e saldo são calculados só com SQL e `Decimal`. A IA nunca entra nessa conta.
-- **IA sugere, humano decide.** Tudo o que vem do Gemini entra como `SUGERIDO` e só passa a valer depois que um auditor aprova.
+- **IA sugere, humano decide.** Tudo o que vem do Gemini entra como `SUGGESTED` e só passa a valer depois que um auditor aprova.
 - **Origem intocável.** As 5 tabelas de origem ficam no esquema `origem`, que a API lê com um papel de banco sem permissão de escrita (spec 005).
 - **Isolamento por regional.** O JWT carrega a regional; a API filtra por ela e o BFF confere de novo.
 
@@ -49,7 +49,7 @@ flowchart LR
 | Execução | **Cloud Run** (web, bff, api) | Mesmo `Dockerfile` do compose; não cobra parado. BFF e API com ingresso interno; só o web é público. |
 | Banco | **Cloud SQL PostgreSQL**, IP privado | Mesmo motor do local, com backup e recuperação para um ponto no tempo. |
 | Segredos | **Secret Manager** | `JWT_SECRET` e senhas dos papéis de banco, nunca na imagem. |
-| Ingestão | **Cloud Scheduler** → `POST /ingestao` de hora em hora | `upsert` idempotente por chave natural da origem. |
+| Ingestão | **Cloud Scheduler** → `POST /ingestion` de hora em hora | `upsert` idempotente por chave natural da origem. |
 | Extração por IA | **Cloud Tasks** + **Vertex AI Gemini** | Uma tarefa por documento novo; limite de vazão, novas tentativas com espera crescente e fila de falhas. |
 | Região | `southamerica-east1` | Dados no Brasil (LGPD) e menor latência. |
 | Observabilidade | Cloud Logging + Error Reporting | Logs estruturados sem dados pessoais; alertas de 5xx e da fila de falhas. |
@@ -64,32 +64,32 @@ flowchart LR
 
 ```mermaid
 erDiagram
-  CATEGORIA ||--o{ CONTRATO : classifica
-  CONTRATO ||--o{ EVENTO_CONTRATUAL : evolui
-  CONTRATO ||--o{ PRECO_LPU : precifica
-  CONTRATO ||--o{ MEDICAO : mede
-  CONTRATO ||--o{ MOVIMENTO_FATURA : fatura
-  CONTRATO ||--o| SALDO_CONTRATO : controla
-  CONTRATO ||--o{ DOCUMENTO_GED : anexa
-  DOCUMENTO_GED ||--o{ EVENTO_CONTRATUAL : origina
-  MEDICAO ||--o{ MOVIMENTO_FATURA : referencia
-  MOVIMENTO_FATURA ||--o| LANCAMENTO_SALDO : lanca
-  MOVIMENTO_FATURA ||--o{ EXCECAO : gera
-  MOVIMENTO_FATURA ||--o{ PENDENCIA : gera
-  EXCECAO ||--o{ DECISAO_EXCECAO : recebe
+  CATEGORY ||--o{ CONTRACT : classifica
+  CONTRACT ||--o{ CONTRACT_EVENT : evolui
+  CONTRACT ||--o{ LPU_PRICE : precifica
+  CONTRACT ||--o{ MEASUREMENT : mede
+  CONTRACT ||--o{ INVOICE_MOVEMENT : fatura
+  CONTRACT ||--o| CONTRACT_BALANCE : controla
+  CONTRACT ||--o{ GED_DOCUMENT : anexa
+  GED_DOCUMENT ||--o{ CONTRACT_EVENT : origina
+  MEASUREMENT ||--o{ INVOICE_MOVEMENT : referencia
+  INVOICE_MOVEMENT ||--o| BALANCE_ENTRY : lanca
+  INVOICE_MOVEMENT ||--o{ EXCEPTION : gera
+  INVOICE_MOVEMENT ||--o{ PENDING_ITEM : gera
+  EXCEPTION ||--o{ EXCEPTION_DECISION : recebe
 ```
 
-O esquema `origem` guarda as 5 tabelas como vieram, sem alteração. O esquema `auditoria` guarda a modelagem própria, montada pela ingestão:
+O esquema `origem` guarda as 5 tabelas como vieram, sem alteração. O esquema `audit` guarda a modelagem própria, montada pela ingestão:
 
 | Origem | Problema na origem | Modelagem própria |
 |--------|--------------------|-------------------|
-| `tb_contratos_mestre` | Datas em texto `DD/MM/YYYY`; aditivos em colunas fixas; prorrogação sobrescrita; suspensão e corte só em texto livre (`ds_obs_juridica`) | `contrato` com datas `date`. Aditivos e prorrogação viram linhas `ESTRUTURADA` em `evento_contratual`. `ds_obs_juridica` vira o documento `OBS-<cd>` e passa pela extração com IA; suspensão e encerramento entram como `SUGERIDO`, com `trecho_literal`, até um auditor aprovar. |
-| `tb_itens_lpu_origem` | Sem chave estrangeira; `dt_fim_vigencia` pode ficar nula depois de um reajuste | `preco_lpu`. O preço vigente é resolvido pela data de execução do serviço: entre as vigências que cobrem a data, vale a de início mais recente. |
-| `tb_medicoes_campo` | Execução e aprovação em datas separadas; SLA bruto | `medicao`. A data de execução é a competência. O desconto de SLA é aplicado pela regra da categoria. |
-| `tb_faturas_sap` | Várias linhas no mesmo `nr_doc_miro`; boletim pode vir nulo; estorno em valor positivo | `movimento_fatura`, com chave única (`nr_doc_miro`, `linha`). O estorno vira `lancamento_saldo` com sinal negativo. Fatura sem boletim gera a exceção E5; fatura sem preço vigente vira pendência. Nenhum dos dois trava a ingestão. |
-| `tb_anexos_ged` | Texto sem hash e sem estrutura | `documento_ged` + `extracao_documento` (hash SHA-256 e estado da fila). Entrada do Gemini, que propõe eventos com a cláusula literal. |
+| `tb_contratos_mestre` | Datas em texto `DD/MM/YYYY`; aditivos em colunas fixas; prorrogação sobrescrita; suspensão e corte só em texto livre (`ds_obs_juridica`) | `contract` com datas `date`. Aditivos e prorrogação viram linhas `STRUCTURED` em `contract_event`. `ds_obs_juridica` vira o documento `OBS-<cd>` e passa pela extração com IA; suspensão e encerramento entram como `SUGGESTED`, com `literal_excerpt`, até um auditor aprovar. |
+| `tb_itens_lpu_origem` | Sem chave estrangeira; `dt_fim_vigencia` pode ficar nula depois de um reajuste | `lpu_price`. O preço vigente é resolvido pela data de execução do serviço: entre as vigências que cobrem a data, vale a de início mais recente. |
+| `tb_medicoes_campo` | Execução e aprovação em datas separadas; SLA bruto | `measurement`. A data de execução é a competência. O desconto de SLA é aplicado pela regra da categoria. |
+| `tb_faturas_sap` | Várias linhas no mesmo `nr_doc_miro`; boletim pode vir nulo; estorno em valor positivo | `invoice_movement`, com chave única (`miro_doc_number`, `line`). O estorno vira `balance_entry` com sinal negativo. Fatura sem boletim gera a exceção E5; fatura sem preço vigente vira pendência. Nenhum dos dois trava a ingestão. |
+| `tb_anexos_ged` | Texto sem hash e sem estrutura | `ged_document` + `document_extraction` (hash SHA-256 e estado da fila). Entrada do Gemini, que propõe eventos com a cláusula literal. |
 
-**Decisão humana auditável.** `decisao_excecao` e o histórico das sugestões guardam quem, o quê, o motivo e quando.
+**Decisão humana auditável.** `exception_decision` e o histórico das sugestões guardam quem, o quê, o motivo e quando.
 
 ## 4. Estimativa FinOps
 
@@ -121,10 +121,10 @@ O banco é o maior custo; a IA fica abaixo de 20%. Alavancas:
 
 O núcleo (ingestão, vigência, saldo e os 8 detectores comuns) não conhece categoria específica. O que muda por categoria fica em dois lugares:
 
-1. **Parâmetros na tabela `categoria`:** meta de SLA, regra de desconto, arredondamento e prazo de residual. Categoria nova com regras padrão é uma linha, sem deploy. Regras nomeadas ficam num mapa fechado; nome desconhecido falha em vez de calcular errado.
-2. **Detectores extras (Strategy):** mesma interface para todos; o `RegistroDetectores` devolve os 8 comuns mais os da categoria. Regra exclusiva é uma função nova registrada, sem mexer no núcleo.
+1. **Parâmetros na tabela `category`:** meta de SLA, regra de desconto, arredondamento e prazo de residual. Categoria nova com regras padrão é uma linha, sem deploy. Regras nomeadas ficam num mapa fechado; nome desconhecido falha em vez de calcular errado.
+2. **Detectores extras (Strategy):** mesma interface para todos; o `DetectorRegistry` devolve os 8 comuns mais os da categoria. Regra exclusiva é uma função nova registrada, sem mexer no núcleo.
 
-Para volume, cada contrato é auditado de forma independente, com trava própria, e a auditoria se divide entre instâncias do Cloud Run. Próximo passo: índices por (`cd_contrato`, data) em preços, medições e movimentos.
+Para volume, cada contrato é auditado de forma independente, com trava própria, e a auditoria se divide entre instâncias do Cloud Run. Próximo passo: índices por (`contract_code`, data) em preços, medições e movimentos.
 
 ## 6. Concorrência
 

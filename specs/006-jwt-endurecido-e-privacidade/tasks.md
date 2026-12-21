@@ -9,8 +9,8 @@
 **Interfaces:**
 - Produces: claims `iss=trilha-bff`, `aud=trilha-a-api`, `iat` obrigatório; `contemDadoPessoal(texto: string): boolean`.
 
-- [ ] **Step 1: Testes.** Token com `iss` ausente, errado; `aud` ausente, errado; `iat` ausente; `iat` há 2h01 com `exp` futuro → 401; token válido passa; `contemDadoPessoal` reconhece CPF com e sem pontos, CNPJ com e sem pontos, e-mail, telefone, e não marca números de contrato, valores em reais, datas nem `nrDocMiro`; teste de integração percorre `memoriaCalculo` de todas as exceções e pendências do seed (serializada em texto) e exige zero ocorrências.
-- [ ] **Step 2: Ver falhar.**
-- [ ] **Step 3: Implementar.**
-- [ ] **Step 4: Verificar.** `npx tsc --noEmit`, `npm test`, `npm run test:int`; Docker do zero: token novo funciona, token sem `iss` ou antigo responde 401, `/excecoes` do gestor continua com 12.
-- [ ] **Step 5: Commit** `feat: require issuer, audience and max age on the token and guard memoria privacy`.
+- [x] **Step 1: Testes.** Token com `iss` ausente, errado; `aud` ausente, errado; `iat` ausente; `iat` há 2h01 com `exp` futuro → 401; token válido passa; `contemDadoPessoal` reconhece CPF com e sem pontos, CNPJ com e sem pontos, e-mail, telefone, e não marca números de contrato, valores em reais, datas nem `nrDocMiro`; teste de integração percorre `memoriaCalculo` de todas as exceções e pendências do seed (serializada em texto) e exige zero ocorrências.
+- [x] **Step 2: Ver falhar.**
+- [x] **Step 3: Implementar.**
+- [x] **Step 4: Verificar.** `npx tsc --noEmit`, `npm test`, `npm run test:int`; Docker do zero: token novo funciona, token sem `iss` ou antigo responde 401, `/excecoes` do gestor continua com 12.
+- [x] **Step 5: Commit** `feat: require issuer, audience and max age on the token and guard memoria privacy`.
