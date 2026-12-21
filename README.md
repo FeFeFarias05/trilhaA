@@ -6,7 +6,7 @@ API NestJS com Prisma e PostgreSQL.
 
 A trilhaA funciona sozinha. A trilhaB, que traz o cockpit, depende dela: para ver a interface, siga o README da [trilhaB](https://github.com/FeFeFarias05/trilhaB) (os dois repositórios lado a lado).
 
-**Antes de começar:** Git, Docker com Compose v2 e `openssl`. A porta 3001 precisa estar livre. O repositório é privado. Para gerar o token de teste mais abaixo (`npm run token:test`) é preciso também Node 20.6 ou mais; sem Node, pule esse passo, pois subir e conferir o `/health` só exigem Docker.
+**Antes de começar:** Git, Docker com Compose v2 e `openssl`. A porta 3001 precisa estar livre. Para gerar o token de teste mais abaixo (`npm run token:test`) é preciso também Node 20.6 ou mais; sem Node, pule esse passo, pois subir e conferir o `/health` só exigem Docker.
 
 ```bash
 git clone https://github.com/FeFeFarias05/trilhaA.git
