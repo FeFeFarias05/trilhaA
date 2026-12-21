@@ -1,14 +1,14 @@
 import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/common';
-import { Papel, RequisicaoAutenticada, UsuarioAutenticado } from './usuario-autenticado';
+import { Role, AuthenticatedRequest, AuthenticatedUser } from './authenticated-user';
 
-export const CHAVE_PUBLICO = 'publico';
-export const CHAVE_PAPEIS = 'papeis';
+export const IS_PUBLIC_KEY = 'publico';
+export const ROLES_KEY = 'papeis';
 
-export const Publico = () => SetMetadata(CHAVE_PUBLICO, true);
+export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 
-export const Papeis = (...papeis: Papel[]) => SetMetadata(CHAVE_PAPEIS, papeis);
+export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
-export const Usuario = createParamDecorator(
-  (_dados: unknown, contexto: ExecutionContext): UsuarioAutenticado | undefined =>
-    contexto.switchToHttp().getRequest<RequisicaoAutenticada>().usuario,
+export const CurrentUser = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): AuthenticatedUser | undefined =>
+    context.switchToHttp().getRequest<AuthenticatedRequest>().user,
 );

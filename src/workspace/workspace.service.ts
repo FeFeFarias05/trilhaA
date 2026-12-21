@@ -1,126 +1,122 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrecoLpu } from '@prisma/client';
-import { dinheiro, excecaoPublica } from '../excecoes/excecao-publica';
+import { LpuPrice } from '@prisma/client';
+import { money, publicException } from '../exceptions/public-exception';
 import { PrismaService } from '../prisma/prisma.service';
-import { precoVigente } from '../vigencia/preco';
-import { dataCorte, fimEfetivo, suspensaoNaData } from '../vigencia/vigencia';
-import { clausulaDoAlerta } from './clausula-do-alerta';
+import { currentPrice } from '../term/price';
+import { cutoffDate, effectiveEnd, isSuspendedOn } from '../term/term';
+import { clauseForAlert } from './alert-clause';
 
-const MAIOR_ID = 2147483647;
+const MAX_ID = 2147483647;
 
-const dia = (data: Date | null): string | null => (data ? data.toISOString().slice(0, 10) : null);
+const day = (data: Date | null): string | null => (data ? data.toISOString().slice(0, 10) : null);
 
-const motivoDa = (memoria: unknown): string | null => {
-  const motivo = (memoria as { entradas?: { motivo?: unknown } } | null)?.entradas?.motivo;
-  return typeof motivo === 'string' ? motivo : null;
+const reasonOf = (memo: unknown): string | null => {
+  const reason = (memo as { inputs?: { reason?: unknown } } | null)?.inputs?.reason;
+  return typeof reason === 'string' ? reason : null;
 };
 
-const precoPublico = (p: PrecoLpu) => ({
-  idSeq: p.idSeq,
-  vlUnitario: dinheiro(p.vlUnitario),
-  dtInicioVigencia: dia(p.dtInicioVigencia),
-  dtFimVigencia: dia(p.dtFimVigencia),
-  nrAditivoOrigem: p.nrAditivoOrigem,
+const publicPrice = (p: LpuPrice) => ({
+  seqId: p.seqId,
+  unitPrice: money(p.unitPrice),
+  termStartDate: day(p.termStartDate),
+  termEndDate: day(p.termEndDate),
+  sourceAddendumNumber: p.sourceAddendumNumber,
 });
 
 @Injectable()
 export class WorkspaceService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async montar(id: number, regional?: string) {
-    if (!Number.isInteger(id) || id < 1 || id > MAIOR_ID) throw new NotFoundException('exceção não encontrada');
-    const excecao = await this.prisma.excecao.findFirst({
-      where: { id, ...(regional !== undefined && { contrato: { cdRegional: regional } }) },
-      include: { contrato: true, movimento: { include: { medicao: true } } },
+  async build(id: number, region?: string) {
+    if (!Number.isInteger(id) || id < 1 || id > MAX_ID) throw new NotFoundException('exceção não encontrada');
+    const exception = await this.prisma.exception.findFirst({
+      where: { id, ...(region !== undefined && { contract: { regionCode: region } }) },
+      include: { contract: true, movement: { include: { measurement: true } } },
     });
-    if (!excecao) throw new NotFoundException('exceção não encontrada');
-    const { contrato } = excecao;
-    const boletim = excecao.movimento.medicao;
-    const competencia = boletim?.dtExecucaoServico ?? null;
+    if (!exception) throw new NotFoundException('exceção não encontrada');
+    const { contract } = exception;
+    const measurement = exception.movement.measurement;
+    const serviceDate = measurement?.serviceDate ?? null;
 
-    const [eventos, precos, clausulas] = await Promise.all([
-      this.prisma.eventoContratual.findMany({
-        where: { cdContrato: contrato.cdContrato, status: { not: 'OBSOLETO' } },
-        include: { documento: { select: { nmArquivo: true } } },
+    const [events, prices, clauses] = await Promise.all([
+      this.prisma.contractEvent.findMany({
+        where: { contractCode: contract.contractCode, status: { not: 'OBSOLETE' } },
+        include: { document: { select: { fileName: true } } },
         orderBy: [{ id: 'asc' }],
       }),
-      boletim
-        ? this.prisma.precoLpu.findMany({
-            where: { cdContrato: contrato.cdContrato, cdItemServico: boletim.cdItemServico },
-            orderBy: [{ dtInicioVigencia: 'asc' }, { idSeq: 'asc' }],
+      measurement
+        ? this.prisma.lpuPrice.findMany({
+            where: { contractCode: contract.contractCode, serviceItemCode: measurement.serviceItemCode },
+            orderBy: [{ termStartDate: 'asc' }, { seqId: 'asc' }],
           })
         : Promise.resolve([]),
-      this.prisma.clausula.findMany({
-        where: { cdContrato: contrato.cdContrato },
-        include: { documento: { select: { nmArquivo: true } } },
+      this.prisma.clause.findMany({
+        where: { contractCode: contract.contractCode },
+        include: { document: { select: { fileName: true } } },
         orderBy: { id: 'asc' },
       }),
     ]);
 
-    const ordenados = [...eventos].sort((a, b) => {
-      const ta = (a.dtInicio ?? a.dtFim)?.getTime() ?? Number.POSITIVE_INFINITY;
-      const tb = (b.dtInicio ?? b.dtFim)?.getTime() ?? Number.POSITIVE_INFINITY;
+    const sorted = [...events].sort((a, b) => {
+      const ta = (a.startDate ?? a.endDate)?.getTime() ?? Number.POSITIVE_INFINITY;
+      const tb = (b.startDate ?? b.endDate)?.getTime() ?? Number.POSITIVE_INFINITY;
       return ta - tb || a.id - b.id;
     });
-    const janela = { dtInicio: contrato.dtInicio, dtFimOriginal: contrato.dtFimOriginal, eventos };
-    const preco = boletim && competencia ? precoVigente(precos, boletim.cdItemServico, competencia) : null;
+    const termWindow = { startDate: contract.startDate, originalEndDate: contract.originalEndDate, events };
+    const price = measurement && serviceDate ? currentPrice(prices, measurement.serviceItemCode, serviceDate) : null;
 
-    const vigenteNaCompetencia = competencia && {
-      fimEfetivo: dia(fimEfetivo(janela)),
-      dataCorte: dia(dataCorte(eventos)),
-      suspenso: suspensaoNaData(eventos, competencia),
-      idEventosAplicados: eventos
-        .filter(
-          (e) =>
-            e.status === 'APROVADO' &&
-            (e.tipo !== 'SUSPENSAO' || suspensaoNaData([e], competencia)),
-        )
+    const termAtServiceDate = serviceDate && {
+      effectiveEnd: day(effectiveEnd(termWindow)),
+      cutoffDate: day(cutoffDate(events)),
+      suspended: isSuspendedOn(events, serviceDate),
+      appliedEventIds: events
+        .filter((e) => e.status === 'APPROVED' && (e.type !== 'SUSPENSION' || isSuspendedOn([e], serviceDate)))
         .map((e) => e.id),
-      precoVigente: preco && precoPublico(preco),
+      currentPrice: price && publicPrice(price),
     };
 
-    const { clausula, semClausula } = clausulaDoAlerta({
-      codigo: excecao.codigo,
-      motivo: motivoDa(excecao.memoriaCalculo),
-      competencia,
-      precoVigente: preco,
-      clausulas: clausulas.map((c) => ({
-        tipo: c.tipo,
-        nrAditivo: c.nrAditivo,
-        texto: c.texto,
-        nmArquivo: c.documento.nmArquivo,
+    const { clause, noClauseReason } = clauseForAlert({
+      code: exception.code,
+      reason: reasonOf(exception.calculationMemo),
+      serviceDate,
+      currentPrice: price,
+      clauses: clauses.map((c) => ({
+        type: c.type,
+        addendumNumber: c.addendumNumber,
+        text: c.text,
+        fileName: c.document.fileName,
       })),
-      eventos: eventos.map((e) => ({
-        tipo: e.tipo,
+      events: events.map((e) => ({
+        type: e.type,
         status: e.status,
-        dtInicio: e.dtInicio,
-        dtFim: e.dtFim,
-        trechoLiteral: e.trechoLiteral,
-        nmArquivo: e.documento?.nmArquivo ?? null,
+        startDate: e.startDate,
+        endDate: e.endDate,
+        literalExcerpt: e.literalExcerpt,
+        fileName: e.document?.fileName ?? null,
       })),
     });
 
     return {
-      excecao: excecaoPublica(excecao),
-      competencia: dia(competencia),
-      linhaDoTempo: {
-        dtInicio: dia(contrato.dtInicio),
-        dtFimOriginal: dia(contrato.dtFimOriginal),
-        eventos: ordenados.map((e) => ({
+      exception: publicException(exception),
+      serviceDate: day(serviceDate),
+      timeline: {
+        startDate: day(contract.startDate),
+        originalEndDate: day(contract.originalEndDate),
+        events: sorted.map((e) => ({
           id: e.id,
-          tipo: e.tipo,
-          origem: e.origem,
+          type: e.type,
+          source: e.source,
           status: e.status,
-          dtInicio: dia(e.dtInicio),
-          dtFim: dia(e.dtFim),
-          valor: dinheiro(e.valor),
-          trechoLiteral: e.trechoLiteral,
+          startDate: day(e.startDate),
+          endDate: day(e.endDate),
+          amount: money(e.amount),
+          literalExcerpt: e.literalExcerpt,
         })),
-        precos: precos.map(precoPublico),
-        vigenteNaCompetencia,
+        prices: prices.map(publicPrice),
+        termAtServiceDate,
       },
-      clausula,
-      semClausula,
+      clause,
+      noClauseReason,
     };
   }
 }
