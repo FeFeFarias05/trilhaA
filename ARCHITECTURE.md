@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-Plataforma de auditoria contratual: cruza faturas SAP e medições de campo com o contrato vigente na data de execução do serviço. Este documento cobre a trilhaA (API NestJS + PostgreSQL); o cockpit e o BFF ficam na trilhaB. Tudo roda em `docker compose`; a topologia no GCP é desenho, e localmente a fila de extração é uma tabela processada dentro da API.
+Plataforma de auditoria contratual: cruza faturas SAP e medições de campo com o contrato vigente na data de execução do serviço. Cobre a trilhaA (API NestJS + PostgreSQL); cockpit e BFF ficam na trilhaB. Tudo roda em `docker compose`; a topologia no GCP é desenho, e localmente a fila de extração é uma tabela processada na API.
 
 **Princípios.** (1) Vigência, preço, desconto de SLA e saldo são calculados só com SQL e `Decimal`, nunca por IA. (2) O Gemini sugere (`SUGGESTED`) e só vale depois que um auditor aprova. (3) As 5 tabelas de origem ficam no esquema `origem`, que a API lê com um papel de banco sem permissão de escrita. (4) O JWT carrega a regional; a API filtra por ela e o BFF confere de novo.
 
@@ -26,14 +26,15 @@ flowchart LR
 | Extração por IA | **Cloud Tasks** + **Vertex AI Gemini** | Uma tarefa por documento novo, com limite de vazão, novas tentativas e fila de falhas. |
 | Segredos e região | **Secret Manager**; `southamerica-east1` | `JWT_SECRET` e senhas nunca na imagem; dados no Brasil (LGPD). |
 
-**Resiliência com a IA.** O Gemini fica fora do caminho crítico: se cair, exceções, saldo e vigência continuam, e só a extração espera na fila. A resposta tem esquema JSON fixo e passa por conferências determinísticas; o que falha é descartado e contado. `GEMINI_MODE=mock` usa um leitor de padrões, sem chave.
+**Resiliência com a IA.** O Gemini fica fora do caminho crítico: se cair, exceções, saldo e vigência continuam e só a extração espera na fila. A resposta tem esquema JSON fixo e conferências determinísticas; o que falha é descartado e contado. `GEMINI_MODE=mock` usa um leitor de padrões, sem chave.
 
-**Dados pessoais.** O modo real local usa o Google AI Studio (o plano gratuito pode treinar com o conteúdo, então só serve para o seed fictício); com dados reais, Vertex AI na região do Brasil. Antes do envio mascaram-se CPF, CNPJ, e-mail, CEP, telefone e nomes após marcadores; o próximo passo seria Cloud DLP. Trechos, sugestões e decisões são trilha de auditoria; retenção proposta de 5 anos após o contrato, a confirmar com o jurídico (a limpeza ainda não existe).
+**Dados pessoais.** O modo real local usa o Google AI Studio (o plano gratuito pode treinar com o conteúdo; só serve para o seed fictício); com dados reais, Vertex AI no Brasil. Antes do envio mascaram-se CPF, CNPJ, e-mail, CEP, telefone e nomes após marcadores; próximo passo, Cloud DLP. Trechos, sugestões e decisões são trilha de auditoria; retenção proposta de 5 anos após o contrato, a confirmar com o jurídico (a limpeza ainda não existe).
 
 ## 2. DER: modelagem própria vs. tabelas de origem
 
 ```mermaid
 erDiagram
+  direction LR
   CATEGORY ||--o{ CONTRACT : classifica
   CONTRACT ||--o{ CONTRACT_EVENT : evolui
   CONTRACT ||--o{ LPU_PRICE : precifica
@@ -61,7 +62,7 @@ erDiagram
 
 ## 3. Estimativa FinOps
 
-Premissas (ordem de grandeza, preços de lista aproximados, a conferir na calculadora do GCP): 5.000 contratos, 3 documentos por contrato na carga inicial e 2 novos por ano; 8.000 tokens de entrada e 500 de saída por documento; 50 auditores com 20 perguntas por dia, 22 dias por mês, 4.000 tokens de entrada e 300 de saída; Gemini Flash a cerca de US$ 0,30 por milhão de tokens de entrada e US$ 2,50 por milhão de saída.
+Premissas (ordem de grandeza, preços de lista aproximados, a conferir na calculadora do GCP): 5.000 contratos, 3 documentos por contrato na carga inicial e 2 novos por ano; por documento, 8.000 tokens de entrada e 500 de saída; 50 auditores com 20 perguntas por dia, 22 dias por mês, 4.000 tokens de entrada e 300 de saída; Gemini Flash a cerca de US$ 0,30 por milhão de tokens de entrada e US$ 2,50 de saída.
 
 | Item | Custo por mês |
 |------|---------------|
@@ -76,8 +77,8 @@ O banco é o maior custo; a IA fica abaixo de 20%. Alavancas: não extrair duas 
 
 ## 4. Escala multi-categoria
 
-O núcleo (ingestão, vigência, saldo e os 8 detectores comuns) não conhece categoria. O que muda por categoria fica em dois lugares: (1) **parâmetros na tabela `category`** (meta de SLA, desconto, arredondamento, prazo de residual): categoria com regras padrão é uma linha, sem deploy, e nome de regra desconhecido falha em vez de calcular errado; (2) **detectores extras (Strategy)**: mesma interface, e o `DetectorRegistry` devolve os 8 comuns mais os da categoria, sem mexer no núcleo. Para volume, cada contrato é auditado de forma independente, com trava própria, dividida entre instâncias do Cloud Run; próximo passo, índices por contrato e data.
+O núcleo (ingestão, vigência, saldo e os 8 detectores comuns) não conhece categoria. O que varia fica em dois lugares: (1) **parâmetros na tabela `category`** (meta de SLA, desconto, arredondamento, prazo de residual): categoria com regras padrão é uma linha, sem deploy, e nome de regra desconhecido falha em vez de calcular errado; (2) **detectores extras (Strategy)**: mesma interface, e o `DetectorRegistry` devolve os 8 comuns mais os da categoria, sem mexer no núcleo. Para volume, cada contrato é auditado de forma independente, com trava própria, entre instâncias do Cloud Run; próximo passo, índices por contrato e data.
 
 ## 5. Concorrência
 
-O banco coordena as chamadas paralelas e as instâncias do Cloud Run. Toda gravação trava o contrato (`pg_advisory_xact_lock`) cobrindo leitura, cálculo e gravação; o saldo trava a linha (`FOR UPDATE`). A ingestão trava todos os contratos em ordem crescente (sem deadlock); `40P01` e `40001` repetem até 3 vezes com espera aleatória; `lock_timeout` de 10 s e depois 409. Decisão dupla com status desatualizado dá 409 e o histórico é imutável por trigger. A fila de extração reserva de forma atômica e devolve a pendente a tarefa presa há 5 min. O limite de requisições do BFF é um contador no Postgres; Redis seria o padrão de mercado, mas custa a partir de cerca de US$ 35 por mês e o Postgres atende este volume.
+O banco coordena as chamadas paralelas e as instâncias do Cloud Run. Toda gravação trava o contrato (`pg_advisory_xact_lock`) cobrindo leitura, cálculo e gravação; o saldo trava a linha (`FOR UPDATE`). A ingestão trava todos os contratos em ordem crescente (sem deadlock); `40P01` e `40001` repetem até 3 vezes com espera aleatória; `lock_timeout` de 10 s e depois 409. Decisão dupla com status desatualizado dá 409 e o histórico é imutável por trigger. A fila de extração reserva de forma atômica e devolve à pendente a tarefa presa há 5 min. O limite de requisições do BFF é um contador no Postgres; Redis seria o padrão, mas custa a partir de cerca de US$ 35 por mês e o Postgres atende este volume.
