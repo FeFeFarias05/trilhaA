@@ -2,7 +2,7 @@
 
 ## Como a IA foi usada
 
-- Toda decisão de arquitetura, regra de negócio e escopo foi minha. A IA propunha opções com prós e contras, e eu escolhia.
+- Toda decisão de arquitetura, regra de negócio e escopo foi minha. Eu propunha ideias e a IA também; discutíamos as alternativas, com prós e contras, até chegar à melhor, e eu decidia.
 - As regras de trabalho ficam em `CLAUDE.md` (constituição do repositório) e nas skills de `.claude/skills`: `grill-me` (entrevista de casos de uso), `revisor`, `owasp` e `lgpd`.
 - Antes de cada merge em `develop`, dois revisores automáticos (código e segurança/privacidade) leram o diff. Eu decidi o que corrigir.
 
