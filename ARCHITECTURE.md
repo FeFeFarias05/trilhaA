@@ -89,9 +89,7 @@ O esquema `origem` guarda as 5 tabelas como vieram, sem alteração. O esquema `
 | `tb_faturas_sap` | Várias linhas no mesmo `nr_doc_miro`; boletim pode vir nulo; estorno em valor positivo | `movimento_fatura`, com chave única (`nr_doc_miro`, `linha`). O estorno vira `lancamento_saldo` com sinal negativo. Fatura sem boletim gera a exceção E5; fatura sem preço vigente vira pendência. Nenhum dos dois trava a ingestão. |
 | `tb_anexos_ged` | Texto sem hash e sem estrutura | `documento_ged` + `extracao_documento` (hash SHA-256 e estado da fila). Entrada do Gemini, que propõe eventos com a cláusula literal. |
 
-**Saldo sob concorrência.** Cada auditoria trava o contrato (advisory lock por contrato) e o saldo trava a linha com `SELECT … FOR UPDATE` e `versao`, numa transação, e grava os lançamentos em ordem, com o saldo após cada um. Chamadas paralelas ao mesmo contrato entram em fila; contratos diferentes não esperam um pelo outro.
-
-**Decisão humana auditável.** `decisao_excecao` e o histórico das sugestões guardam quem, o quê, o motivo e quando; triggers no banco impedem alterar ou apagar esse histórico.
+**Decisão humana auditável.** `decisao_excecao` e o histórico das sugestões guardam quem, o quê, o motivo e quando.
 
 ## 4. Estimativa FinOps
 
@@ -126,4 +124,15 @@ O núcleo (ingestão, vigência, saldo e os 8 detectores comuns) não conhece ca
 1. **Parâmetros na tabela `categoria`:** meta de SLA, regra de desconto, arredondamento e prazo de residual. Categoria nova com regras padrão é uma linha, sem deploy. Regras nomeadas ficam num mapa fechado; nome desconhecido falha em vez de calcular errado.
 2. **Detectores extras (Strategy):** mesma interface para todos; o `RegistroDetectores` devolve os 8 comuns mais os da categoria. Regra exclusiva é uma função nova registrada, sem mexer no núcleo.
 
-Para volume, cada contrato é auditado de forma independente e a trava é por contrato, então a auditoria se divide entre instâncias do Cloud Run. Próximo passo: índices por (`cd_contrato`, data) em preços, medições e movimentos.
+Para volume, cada contrato é auditado de forma independente, com trava própria, e a auditoria se divide entre instâncias do Cloud Run. Próximo passo: índices por (`cd_contrato`, data) em preços, medições e movimentos.
+
+## 6. Concorrência
+
+Requisições paralelas e instâncias do Cloud Run concorrem apesar do event loop do Node; o banco coordena.
+
+- **Trava por contrato.** Auditoria, decisões, sugestões, extração e ingestão começam travando o contrato (`pg_advisory_xact_lock`), cobrindo leitura, cálculo e gravação. Saldo: `FOR UPDATE` na linha e `versao`. Colisão de `hashtext` só gera espera extra.
+- **Sem deadlock.** A ingestão trava todos os contratos no início, em ordem crescente. `40P01` e `40001` repetem até 3 vezes, com espera aleatória.
+- **Prazo.** `lock_timeout` de 10 s, depois 409 "contrato ocupado, tente de novo".
+- **Decisão dupla.** Status esperado desatualizado dá 409; histórico imutável por trigger.
+- **Fila de extração.** Reserva atômica; presa há 5 min volta a pendente; reserva perdida descarta o resultado.
+- **Limite do BFF.** Contador compartilhado no Postgres. Redis (Memorystore) é o padrão de mercado para esse contador e uma boa opção. Não foi usado por custo (a partir de ~US$ 35/mês mais conector de rede), já que o Postgres atende este volume.
