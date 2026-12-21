@@ -5,4 +5,4 @@
 - [x] Prisma e migração de renomeação.
 - [x] Testes de unidade e integração.
 - [x] Docs com os nomes novos.
-- [ ] Revisão e conferência no Docker.
+- [x] Revisão e conferência no Docker.

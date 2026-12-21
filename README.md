@@ -41,7 +41,7 @@ Todas as rotas, exceto `GET /health`, exigem `Authorization: Bearer <jwt>` assin
 - `role`: `AUDITOR` ou `MANAGER`.
 - `region`: obrigatória e não vazia para `AUDITOR` (igual ao `regionCode` dos contratos, por exemplo `Sul`); ignorada para `MANAGER`.
 
-O BFF precisa emitir `iss`, `aud` e `iat`; tokens antigos, sem esses claims, deixam de valer. Enquanto o BFF da trilhaB não emitir esses claims (próxima tarefa), uma stack da trilhaB construída contra esta trilhaA responde 401 em toda chamada. `iat` mais de 60 segundos no futuro também responde 401. Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
+O BFF precisa emitir `iss`, `aud` e `iat`; tokens antigos, sem esses claims, deixam de valer. O BFF da trilhaB já emite esses claims. `iat` mais de 60 segundos no futuro também responde 401. Token ausente, vencido, adulterado ou com claims inválidos responde 401; papel sem permissão responde 403.
 
 - `AUDITOR` enxerga só a própria regional em `GET /exceptions` e `GET /pending-items`; enviar `regionCode` responde 400. Só ele usa `POST /audit/:contractCode`, e contrato de outra regional responde 404 (igual a contrato inexistente).
 - `MANAGER` lê todas as regionais, com `regionCode` como filtro opcional, e recebe 403 em `POST /audit/:contractCode`.

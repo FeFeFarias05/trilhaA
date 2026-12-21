@@ -6,4 +6,4 @@
 - [x] Regra da cláusula por código com teste unitário.
 - [x] `WorkspaceService` e rota, com testes de integração.
 - [x] README.
-- [ ] Revisões `code-reviewer` e `security-privacy-reviewer`.
+- [x] Revisões `code-reviewer` e `security-privacy-reviewer`.
