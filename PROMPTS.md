@@ -3,6 +3,7 @@
 ## Como a IA foi usada
 
 - Toda decisão de arquitetura, regra de negócio e escopo foi minha. Eu propunha ideias e a IA também; discutíamos as alternativas, com prós e contras, até chegar à melhor, e eu decidia.
+- Organizei o trabalho com SDD (desenvolvimento guiado por especificação): cada funcionalidade começa por uma spec (o quê e por quê), depois um plano (como) e uma lista de tarefas, e só então vem o código, seguido de revisão. Cada uma fica em `specs/NNN-tema/` com `spec.md`, `plan.md` e `tasks.md`, e nenhum código de produto entra sem a spec aprovada por mim. O código segue gitflow (`feature/*` volta para `develop` por merge com `--no-ff`) e commits no padrão `tipo: descrição`.
 - As regras de trabalho ficam em `CLAUDE.md` (constituição do repositório) e nas skills de `.claude/skills`: `grill-me` (entrevista de casos de uso), `revisor`, `owasp` e `lgpd`.
 - Antes de cada merge em `develop`, dois revisores automáticos (código e segurança/privacidade) leram o diff. Eu decidi o que corrigir.
 
