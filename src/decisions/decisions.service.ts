@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockContracts, withRetry } from '../prisma/locks';
 import { formatError, DecisionRequest, nextStatus } from './transition';
 
 const MAX_ID = 2147483647;
@@ -23,32 +24,34 @@ export class DecisionsService {
   async decide(id: number, request: DecisionRequest, decider: string, region?: string) {
     const error = formatError(request);
     if (error) throw new BadRequestException(error);
-    return this.prisma.$transaction(
-      async (tx) => {
-        const exception = await this.findException(tx, id, region);
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${exception.contractCode}))`;
-        const status = nextStatus(request.action, request.expectedStatus);
-        if (status === null) throw new ConflictException('a ação não vale para o status atual');
-        const { count } = await tx.exception.updateMany({
-          where: { id, status: request.expectedStatus },
-          data: { status },
-        });
-        if (count === 0) {
-          if (!(await tx.exception.findUnique({ where: { id }, select: { id: true } }))) throw notFound();
-          throw new ConflictException('a exceção mudou desde a última leitura');
-        }
-        const decision = await tx.exceptionDecision.create({
-          data: {
-            exceptionId: id,
-            decider,
-            decision: request.action,
-            reason: request.reason ?? null,
-            comment: request.comment?.trim() || null,
-          },
-        });
-        return { id, regionCode: exception.contract.regionCode, status, decision: publicDecision(decision) };
-      },
-      { timeout: MAX_DURATION_MS, maxWait: 10000 },
+    return withRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const exception = await this.findException(tx, id, region);
+          await lockContracts(tx, [exception.contractCode]);
+          const status = nextStatus(request.action, request.expectedStatus);
+          if (status === null) throw new ConflictException('a ação não vale para o status atual');
+          const { count } = await tx.exception.updateMany({
+            where: { id, status: request.expectedStatus },
+            data: { status },
+          });
+          if (count === 0) {
+            if (!(await tx.exception.findUnique({ where: { id }, select: { id: true } }))) throw notFound();
+            throw new ConflictException('a exceção mudou desde a última leitura');
+          }
+          const decision = await tx.exceptionDecision.create({
+            data: {
+              exceptionId: id,
+              decider,
+              decision: request.action,
+              reason: request.reason ?? null,
+              comment: request.comment?.trim() || null,
+            },
+          });
+          return { id, regionCode: exception.contract.regionCode, status, decision: publicDecision(decision) };
+        },
+        { timeout: MAX_DURATION_MS, maxWait: 10000 },
+      ),
     );
   }
 
