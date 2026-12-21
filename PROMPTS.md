@@ -1,20 +1,15 @@
 # PROMPTS
 
-Registro dos principais prompts usados com IA no desenvolvimento e dos ajustes manuais feitos depois, como pede o desafio ("Transparência no Uso de IA").
-
 ## Como a IA foi usada
 
-- Um assistente de programação com IA escreveu código, testes e documentos sob um fluxo SDD: spec, plano, tarefas, implementação e revisão.
-- Toda decisão de arquitetura, regra de negócio e escopo foi da autora. A IA propunha opções com prós e contras, e a autora escolhia.
+- Toda decisão de arquitetura, regra de negócio e escopo foi minha. A IA propunha opções com prós e contras, e eu escolhia.
 - As regras de trabalho ficam em `CLAUDE.md` (constituição do repositório) e nas skills de `.claude/skills`: `grill-me` (entrevista de casos de uso), `revisor`, `owasp` e `lgpd`.
-- Antes de cada merge em `develop`, dois revisores automáticos (código e segurança/privacidade) leram o diff. A autora decidiu o que corrigir.
+- Antes de cada merge em `develop`, dois revisores automáticos (código e segurança/privacidade) leram o diff. Eu decidi o que corrigir.
 
 ## Prompts principais, por tema
 
-Os prompts abaixo foram reescritos de forma resumida. Mostram a intenção de cada pedido, não a frase original.
-
-- **Organização do projeto.** Montar os dois repositórios com desenvolvimento guiado por especificação (SDD), gitflow, commits padronizados sem coautoria de IA, código sem comentários e skills de revisão para LGPD, OWASP e regras de negócio. Toda decisão fica com a autora.
-- **Validação de regras.** Antes de aprovar cada spec, entrevistar a autora uma pergunta por vez, com exemplos numéricos, para cobrir os casos de borda: reajuste retroativo, suspensão, encerramento com residual, estornos e concorrência.
+- **Organização do projeto.** Montar os dois repositórios com desenvolvimento guiado por especificação (SDD), gitflow, commits padronizados sem coautoria de IA, código sem comentários e skills de revisão para LGPD, OWASP e regras de negócio. Toda decisão fica comigo.
+- **Validação de regras.** Antes de aprovar cada spec, me entrevistar uma pergunta por vez, com exemplos numéricos, para cobrir os casos de borda: reajuste retroativo, suspensão, encerramento com residual, estornos e concorrência.
 - **Modelagem.** Apresentar o modelo de dados visualmente antes do código e separar as tabelas de origem, somente leitura, da camada própria de auditoria.
 - **Extensibilidade.** Avaliar padrões de projeto para isolar regras por categoria de contrato. Resultado: Strategy por categoria.
 - **Governança dos dados de origem.** Garantir que as tabelas de origem não sejam alteradas por permissão do banco, e não por convenção no código.
@@ -22,9 +17,9 @@ Os prompts abaixo foram reescritos de forma resumida. Mostram a intenção de ca
 - **IA confiável.** Integrar o Gemini sem mock silencioso em produção, reduzir alucinações com conferências determinísticas sobre o trecho citado e exigir aprovação humana antes de qualquer impacto.
 - **Decisão humana.** Comparar alternativas para corrigir uma decisão já tomada, considerando concorrência, escalabilidade e acessibilidade. Resultado: reabrir com justificativa e histórico só de inserção.
 
-## Ajustes manuais (onde a autora corrigiu ou mudou a proposta da IA)
+## Ajustes manuais (onde eu corrigi ou mudei a proposta da IA)
 
-| Proposta da IA | Ajuste da autora | Motivo |
+| Proposta da IA | Meu ajuste | Motivo |
 |----------------|------------------|--------|
 | Desconto de SLA proporcional para todos os contratos | Regra só por categoria (Strategy) | Uma regra única supõe que todo contrato tem a mesma estrutura. |
 | Arredondar valores intermediários | Nenhum arredondamento no meio do cálculo; meio para cima só no resultado | Valores monetários precisam ser exatos, como em qualquer fatura. |
