@@ -1,0 +1,457 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["origem", "audit"]
+}
+
+enum EventType {
+  FINANCIAL_ADDENDUM
+  EXTENSION
+  SUSPENSION
+  EARLY_TERMINATION
+
+  @@schema("audit")
+}
+
+enum EventSource {
+  STRUCTURED
+  AI
+
+  @@schema("audit")
+}
+
+enum SuggestionAction {
+  APPROVE
+  REJECT
+  REOPEN
+  MARK_OBSOLETE
+
+  @@schema("audit")
+}
+
+enum EventStatus {
+  SUGGESTED
+  APPROVED
+  REJECTED
+  OBSOLETE
+
+  @@schema("audit")
+}
+
+enum MovementType {
+  INVOICE
+  REVERSAL
+
+  @@schema("audit")
+}
+
+enum ExceptionCode {
+  E1
+  E2
+  E3
+  E4
+  E5
+  E6
+  E7
+  E8
+
+  @@schema("audit")
+}
+
+enum Severity {
+  HIGH
+  MEDIUM
+  LOW
+
+  @@schema("audit")
+}
+
+enum Direction {
+  ABOVE
+  BELOW
+
+  @@schema("audit")
+}
+
+enum ExceptionStatus {
+  OPEN
+  APPROVED
+  REJECTED
+
+  @@schema("audit")
+}
+
+enum PendingItemReason {
+  NO_PRICE_IN_FORCE
+
+  @@schema("audit")
+}
+
+enum AuditorDecision {
+  APPROVE
+  REJECT
+  REOPEN
+
+  @@schema("audit")
+}
+
+enum RejectionReason {
+  PRICE_NEGOTIATED_OUTSIDE_LPU
+  MEASUREMENT_CORRECTED_IN_FIELD
+  ADDENDUM_NOT_RECORDED
+  SOURCE_RECORD_ERROR
+  OTHER
+
+  @@schema("audit")
+}
+
+enum ClauseType {
+  TERM
+  PRICE
+  SLA
+  CEILING
+
+  @@schema("audit")
+}
+
+enum SuggestionRejectionReason {
+  WRONG_DATE
+  WRONG_TYPE
+  NOT_AN_EVENT
+  EXCERPT_DOES_NOT_SUPPORT
+  OTHER
+
+  @@schema("audit")
+}
+
+enum ExtractionStatus {
+  PENDING
+  PROCESSING
+  EXTRACTED
+  FAILED
+
+  @@schema("audit")
+}
+
+model Category {
+  categoryCode       String     @id @map("category_code")
+  categoryName       String     @map("category_name")
+  slaTargetPct       Decimal    @default(98) @map("sla_target_pct") @db.Decimal(5, 2)
+  slaDiscountRule    String     @default("PROPORTIONAL") @map("sla_discount_rule")
+  roundingRule       String     @default("HALF_UP") @map("rounding_rule")
+  residualPeriodDays Int        @default(90) @map("residual_period_days")
+  contracts          Contract[]
+
+  @@map("category")
+  @@schema("audit")
+}
+
+model Contract {
+  contractCode    String            @id @map("contract_code")
+  categoryCode    String            @map("category_code")
+  regionCode      String            @map("region_code")
+  startDate       DateTime          @map("start_date") @db.Date
+  originalEndDate DateTime          @map("original_end_date") @db.Date
+  initialCeiling  Decimal           @map("initial_ceiling") @db.Decimal(18, 2)
+  category        Category          @relation(fields: [categoryCode], references: [categoryCode])
+  documents       GedDocument[]
+  events          ContractEvent[]
+  prices          LpuPrice[]
+  measurements    Measurement[]
+  movements       InvoiceMovement[]
+  balance         ContractBalance?
+  entries         BalanceEntry[]
+  exceptions      Exception[]
+  pendingItems    PendingItem[]
+  clauses         Clause[]
+
+  @@map("contract")
+  @@schema("audit")
+}
+
+model DocumentExtraction {
+  attachmentId   String           @id @map("attachment_id")
+  textHash       String           @map("text_hash")
+  status         ExtractionStatus
+  attempts       Int              @default(0)
+  error          String?
+  suggestedCount Int              @default(0) @map("suggested_count")
+  discards       Json             @default("{}")
+  model          String?
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at")
+  document       GedDocument      @relation(fields: [attachmentId], references: [attachmentId])
+
+  @@index([status])
+  @@map("document_extraction")
+  @@schema("audit")
+}
+
+model GedDocument {
+  attachmentId String              @id @map("attachment_id")
+  contractCode String              @map("contract_code")
+  documentType String              @map("document_type")
+  fileName     String              @map("file_name")
+  uploadDate   DateTime            @map("upload_date") @db.Date
+  textContent  String?             @map("text_content")
+  contract     Contract            @relation(fields: [contractCode], references: [contractCode])
+  events       ContractEvent[]
+  clauses      Clause[]
+  extraction   DocumentExtraction?
+
+  @@map("ged_document")
+  @@schema("audit")
+}
+
+model ContractEvent {
+  id               Int                        @id @default(autoincrement())
+  contractCode     String                     @map("contract_code")
+  attachmentId     String?                    @map("attachment_id")
+  type             EventType
+  startDate        DateTime?                  @map("start_date") @db.Date
+  endDate          DateTime?                  @map("end_date") @db.Date
+  amount           Decimal?                   @db.Decimal(18, 2)
+  source           EventSource
+  status           EventStatus
+  decidedBy        String?                    @map("decided_by")
+  decidedAt        DateTime?                  @map("decided_at")
+  rejectionReason  SuggestionRejectionReason? @map("rejection_reason")
+  decisionComment  String?                    @map("decision_comment")
+  extractionSource String?                    @map("extraction_source")
+  literalExcerpt   String?                    @map("literal_excerpt")
+  contract         Contract                   @relation(fields: [contractCode], references: [contractCode])
+  document         GedDocument?               @relation(fields: [attachmentId], references: [attachmentId])
+
+  decisions SuggestionDecision[]
+
+  @@map("contract_event")
+  @@schema("audit")
+}
+
+model LpuPrice {
+  seqId                Int       @id @map("seq_id")
+  contractCode         String    @map("contract_code")
+  serviceItemCode      String    @map("service_item_code")
+  unitPrice            Decimal   @map("unit_price") @db.Decimal(18, 4)
+  termStartDate        DateTime  @map("term_start_date") @db.Date
+  termEndDate          DateTime? @map("term_end_date") @db.Date
+  sourceAddendumNumber String?   @map("source_addendum_number")
+  contract             Contract  @relation(fields: [contractCode], references: [contractCode])
+
+  @@map("lpu_price")
+  @@schema("audit")
+}
+
+model Measurement {
+  measurementId     String            @id @map("measurement_id")
+  contractCode      String            @map("contract_code")
+  serviceItemCode   String            @map("service_item_code")
+  serviceDate       DateTime          @map("service_date") @db.Date
+  fieldApprovalDate DateTime          @map("field_approval_date") @db.Date
+  measuredQuantity  Decimal           @map("measured_quantity") @db.Decimal(18, 4)
+  slaAchievedPct    Decimal           @map("sla_achieved_pct") @db.Decimal(5, 2)
+  contract          Contract          @relation(fields: [contractCode], references: [contractCode])
+  movements         InvoiceMovement[]
+
+  @@map("measurement")
+  @@schema("audit")
+}
+
+model InvoiceMovement {
+  id               Int           @id @default(autoincrement())
+  miroDocNumber    String        @map("miro_doc_number")
+  line             Int
+  contractCode     String        @map("contract_code")
+  measurementRefId String?       @map("measurement_ref_id")
+  movementType     MovementType  @map("movement_type")
+  invoiceIssueDate DateTime      @map("invoice_issue_date") @db.Date
+  invoicedQuantity Decimal       @map("invoiced_quantity") @db.Decimal(18, 4)
+  chargedUnitPrice Decimal       @map("charged_unit_price") @db.Decimal(18, 4)
+  movementTotal    Decimal       @map("movement_total") @db.Decimal(18, 2)
+  contract         Contract      @relation(fields: [contractCode], references: [contractCode])
+  measurement      Measurement?  @relation(fields: [measurementRefId], references: [measurementId])
+  entry            BalanceEntry?
+  exceptions       Exception[]
+  pendingItems     PendingItem[]
+
+  @@unique([miroDocNumber, line])
+  @@map("invoice_movement")
+  @@schema("audit")
+}
+
+model ContractBalance {
+  contractCode String   @id @map("contract_code")
+  totalCeiling Decimal  @map("total_ceiling") @db.Decimal(18, 2)
+  consumed     Decimal  @db.Decimal(18, 2)
+  version      Int      @default(0)
+  contract     Contract @relation(fields: [contractCode], references: [contractCode])
+
+  @@map("contract_balance")
+  @@schema("audit")
+}
+
+model BalanceEntry {
+  id           Int             @id @default(autoincrement())
+  contractCode String          @map("contract_code")
+  movementId   Int             @unique @map("movement_id")
+  signedAmount Decimal         @map("signed_amount") @db.Decimal(18, 2)
+  balanceAfter Decimal         @map("balance_after") @db.Decimal(18, 2)
+  sequence     Int
+  contract     Contract        @relation(fields: [contractCode], references: [contractCode])
+  movement     InvoiceMovement @relation(fields: [movementId], references: [id])
+
+  @@map("balance_entry")
+  @@schema("audit")
+}
+
+model Exception {
+  id              Int                 @id @default(autoincrement())
+  contractCode    String              @map("contract_code")
+  movementId      Int                 @map("movement_id")
+  code            ExceptionCode
+  severity        Severity
+  direction       Direction?
+  chargedAmount   Decimal?            @map("charged_amount") @db.Decimal(18, 4)
+  dueAmount       Decimal?            @map("due_amount") @db.Decimal(18, 4)
+  difference      Decimal?            @db.Decimal(18, 4)
+  status          ExceptionStatus     @default(OPEN)
+  obsolete        Boolean             @default(false)
+  calculationMemo Json                @map("calculation_memo")
+  contract        Contract            @relation(fields: [contractCode], references: [contractCode])
+  movement        InvoiceMovement     @relation(fields: [movementId], references: [id])
+  decisions       ExceptionDecision[]
+
+  @@unique([movementId, code])
+  @@map("exception")
+  @@schema("audit")
+}
+
+model PendingItem {
+  id           Int               @id @default(autoincrement())
+  contractCode String            @map("contract_code")
+  movementId   Int               @map("movement_id")
+  reason       PendingItemReason
+  contract     Contract          @relation(fields: [contractCode], references: [contractCode])
+  movement     InvoiceMovement   @relation(fields: [movementId], references: [id])
+
+  @@unique([movementId, reason])
+  @@map("pending_item")
+  @@schema("audit")
+}
+
+model ExceptionDecision {
+  id          Int              @id @default(autoincrement())
+  exceptionId Int              @map("exception_id")
+  decider     String
+  decision    AuditorDecision
+  reason      RejectionReason?
+  comment     String?
+  decidedAt   DateTime         @default(now()) @map("decided_at")
+  exception   Exception        @relation(fields: [exceptionId], references: [id], onUpdate: Restrict)
+
+  @@map("exception_decision")
+  @@schema("audit")
+}
+
+model SuggestionDecision {
+  id        Int                        @id @default(autoincrement())
+  eventId   Int                        @map("event_id")
+  decider   String
+  decision  SuggestionAction
+  reason    SuggestionRejectionReason?
+  comment   String?
+  decidedAt DateTime                   @default(now()) @map("decided_at")
+  event     ContractEvent              @relation(fields: [eventId], references: [id], onUpdate: Restrict)
+
+  @@index([eventId])
+  @@map("suggestion_decision")
+  @@schema("audit")
+}
+
+model SourceContract {
+  contractCode      String   @id @map("cd_contrato")
+  categoryCode      String   @map("cd_categoria")
+  regionCode        String   @map("cd_regional")
+  originalStartDate String   @map("dt_inicio_orig")
+  originalEndDate   String   @map("dt_fim_orig")
+  extensionEndDate  String?  @map("dt_prorrogacao_fim")
+  initialCeiling    Decimal  @map("vl_teto_inicial") @db.Decimal(18, 2)
+  addendum1Amount   Decimal? @map("vl_aditivo_1") @db.Decimal(18, 2)
+  addendum2Amount   Decimal? @map("vl_aditivo_2") @db.Decimal(18, 2)
+  calculatedBalance Decimal? @map("vl_saldo_calculado") @db.Decimal(18, 2)
+  legalNotes        String?  @map("ds_obs_juridica")
+
+  @@map("tb_contratos_mestre")
+  @@schema("origem")
+}
+
+model SourceLpuItem {
+  seqId                Int     @id @map("id_seq")
+  contractCode         String  @map("cd_contrato")
+  serviceItemCode      String  @map("cd_item_servico")
+  unitPrice            Decimal @map("vl_unitario") @db.Decimal(18, 4)
+  termStartDate        String  @map("dt_inicio_vigencia")
+  termEndDate          String? @map("dt_fim_vigencia")
+  sourceAddendumNumber String? @map("nr_aditivo_origem")
+
+  @@map("tb_itens_lpu_origem")
+  @@schema("origem")
+}
+
+model SourceFieldMeasurement {
+  measurementId     String  @id @map("id_boletim")
+  contractCode      String  @map("cd_contrato")
+  serviceItemCode   String  @map("cd_item_servico")
+  serviceDate       String  @map("dt_execucao_servico")
+  fieldApprovalDate String  @map("dt_aprovacao_campo")
+  measuredQuantity  Decimal @map("qtd_medida") @db.Decimal(18, 4)
+  slaAchievedPct    Decimal @map("pct_sla_atingido") @db.Decimal(5, 2)
+
+  @@map("tb_medicoes_campo")
+  @@schema("origem")
+}
+
+model SourceSapInvoice {
+  id               Int     @id @default(autoincrement())
+  miroDocNumber    String  @map("nr_doc_miro")
+  contractCode     String  @map("cd_contrato")
+  measurementRefId String? @map("id_boletim_ref")
+  movementType     String  @map("tp_movimento")
+  invoiceIssueDate String  @map("dt_emissao_nf")
+  invoicedQuantity Decimal @map("qtd_faturada") @db.Decimal(18, 4)
+  chargedUnitPrice Decimal @map("vl_unitario_cobrado") @db.Decimal(18, 4)
+  movementTotal    Decimal @map("vl_total_movimento") @db.Decimal(18, 2)
+
+  @@map("tb_faturas_sap")
+  @@schema("origem")
+}
+
+model SourceGedAttachment {
+  attachmentId  String  @id @map("id_anexo")
+  contractCode  String  @map("cd_contrato")
+  documentType  String  @map("tp_documento")
+  fileName      String  @map("nm_arquivo")
+  uploadDate    String  @map("dt_upload")
+  extractedText String? @map("conteudo_extraido_txt")
+
+  @@map("tb_anexos_ged")
+  @@schema("origem")
+}
+
+model Clause {
+  id             Int         @id @default(autoincrement())
+  contractCode   String      @map("contract_code")
+  type           ClauseType
+  addendumNumber String?     @map("addendum_number")
+  text           String
+  attachmentId   String      @map("attachment_id")
+  contract       Contract    @relation(fields: [contractCode], references: [contractCode])
+  document       GedDocument @relation(fields: [attachmentId], references: [attachmentId])
+
+  @@index([contractCode, type])
+  @@map("clause")
+  @@schema("audit")
+}
