@@ -21,6 +21,12 @@ const STATUS_NAME: Record<EventStatus, string> = {
   OBSOLETE: 'obsoleta',
 };
 
+const ACTION_NAME: Record<DecideSuggestionDto['action'], string> = {
+  APPROVE: 'aprovar',
+  REJECT: 'rejeitar',
+  REOPEN: 'reabrir',
+};
+
 const day = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
 
 const notFound = () => new NotFoundException('sugestão não encontrada');
@@ -112,7 +118,7 @@ export class SuggestionsService {
       const rule = TRANSITIONS[request.action];
       if (!rule.from.includes(current))
         throw new ConflictException(
-          `não é possível ${request.action.toLowerCase()} uma sugestão ${STATUS_NAME[current]}`,
+          `não é possível ${ACTION_NAME[request.action]} uma sugestão ${STATUS_NAME[current]}`,
         );
       const reopening = request.action === 'REOPEN';
       const { count } = await tx.contractEvent.updateMany({
