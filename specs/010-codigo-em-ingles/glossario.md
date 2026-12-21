@@ -1170,9 +1170,15 @@ Todo identificador em português de `src/` e `scripts/` (variáveis, funções, 
 | _dados | _data |
 | _nome | _name |
 | _omitido | _omitted |
+| ctxContrato | contractCtx |
+| ctxMovimento | movementCtx |
+| nulo (detector de teste) | nullDetector |
+| resolverRegras | resolveRules |
+| statusEsperado | expectedStatus |
+| ACTION_NAME (novo, verbo em português da mensagem de conflito) | ACTION_NAME |
 
 Funções locais chamadas `data` (data em português) viram `date` ou `parseDate`; o `data` do Prisma não muda.
 
 ## Mensagens de log
 
-Mensagens de log (`Logger`, `console.log`) passam para inglês. Mensagens de erro lançadas para o usuário (`NotFoundException`, `BadRequestException`, `ConflictException`, `Error` de validação) continuam em português.
+Mensagens de log (`Logger`, `console.log`) passam para inglês. Mensagens de erro lançadas para o usuário (`NotFoundException`, `BadRequestException`, `ConflictException`, `Error` de validação) continuam em português. A mensagem `cdRegional não é aceito para auditor` passa a citar o parâmetro novo: `regionCode não é aceito para auditor`.
